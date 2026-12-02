@@ -80,7 +80,7 @@ object LockScreen {
 
     /** Recents / screenshots: hidden while the lock is on (Settings → "Hide content…", default on) */
     fun applySecure(activity: FragmentActivity) {
-        val on = AppLock.enabled(activity) && AppLock.secure(activity)
+        val on = (AppLock.enabled(activity) && AppLock.secure(activity)) || com.sanpan003.pocketarchive.vault.VaultPlugin.secureWanted // Vault screens: always
         if (on) activity.window.addFlags(WindowManager.LayoutParams.FLAG_SECURE) else activity.window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
     }
 

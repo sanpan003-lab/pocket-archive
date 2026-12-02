@@ -3,6 +3,7 @@ import { API_BASE, isNative } from './platform';
 import { getDeviceToken, getMediaToken } from '../native/nativeSession';
 import { installOfflineAdapter } from './offline/adapter';
 import { responseSeen } from './reminderAlarms';
+import { vaultToken } from './vaultSession';
 
 // Web: same-origin "/api" + session cookie (unchanged).
 // Android app: server URL from .env.android + "Authorization: Bearer <device token>".
@@ -322,3 +323,25 @@ export const adminUpdates        = () => http.get('/admin/updates').then(r => r.
 export const publishUpdate       = target => http.post(`/admin/updates/${target}/publish`).then(r => r.data);
 export const discardUpdateDraft  = target => http.delete(`/admin/updates/${target}/draft`).then(r => r.data);
 export const rollbackUpdate      = (target, versionCode) => http.post(`/admin/updates/${target}/rollback`, { versionCode }).then(r => r.data);
+
+// Vault (2.14.0): the unlock token travels in X-Vault-Token and lives in memory only (lib/vaultSession.js)
+const vh = (extra = {}) => ({ headers: { 'X-Vault-Token': vaultToken() || '', ...extra } });
+export const vaultStatus          = () => http.get('/vault/status').then(r => r.data);
+export const vaultUnlockPassword  = (password, code, purpose) => http.post('/vault/unlock/password', { password, code, purpose }).then(r => r.data);
+export const vaultEnroll          = body => http.post('/vault/enroll', body).then(r => r.data);
+export const vaultChallenge       = () => http.post('/vault/challenge').then(r => r.data);
+export const vaultUnlockBiometric = (nonce, signature, purpose) => http.post('/vault/unlock/biometric', { nonce, signature, purpose }).then(r => r.data);
+export const vaultLockServer      = () => http.post('/vault/lock', {}, vh()).then(r => r.data);
+export const vaultGet             = () => http.get('/vault', vh()).then(r => r.data);
+export const vaultShared          = () => http.get('/vault/shared', vh()).then(r => r.data);
+export const vaultSavePeople      = people => http.put('/vault/people', { people }, vh()).then(r => r.data);
+export const vaultUploadFile      = blob => { const form = new FormData(); form.append('file', blob, 'scan'); return http.post('/vault/files', form, vh()).then(r => r.data); };
+export const vaultCreateDoc       = doc => http.post('/vault/docs', doc, vh()).then(r => r.data);
+export const vaultUpdateDoc       = (id, doc) => http.put(`/vault/docs/${id}`, doc, vh()).then(r => r.data);
+export const vaultDeleteDoc       = id => http.delete(`/vault/docs/${id}`, vh()).then(r => r.data);
+export const vaultShare           = (id, userId) => http.post(`/vault/docs/${id}/share`, { userId }, vh()).then(r => r.data);
+export const vaultUnshare         = (id, userId) => http.delete(`/vault/docs/${id}/share/${userId}`, vh()).then(r => r.data);
+export const vaultActivity        = () => http.get('/vault/activity', vh()).then(r => r.data);
+export const vaultFileBlob        = (id, ownerId) => http.get(ownerId ? `/vault/shared/${ownerId}/files/${id}` : `/vault/files/${id}`, { ...vh(), responseType: 'blob' }).then(r => r.data);
+export const vaultExportPdf       = (id, exportToken) => http.get(`/vault/docs/${id}/export.pdf`, { ...vh({ 'X-Vault-Export': exportToken }), responseType: 'blob' }).then(r => r.data);
+export const vaultAdminStatus     = () => http.get('/admin/vault-status').then(r => r.data);

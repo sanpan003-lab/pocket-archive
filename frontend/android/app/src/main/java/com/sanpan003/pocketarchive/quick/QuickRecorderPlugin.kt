@@ -785,6 +785,33 @@ class QuickRecorderPlugin : Plugin() {
         getQuickCommandSettings(call)
     }
 
+    /** Vault: scan up to [pageLimit] pages (auto-crop) and hand them back as JPEG base64 — nothing is uploaded or kept here */
+    @PluginMethod
+    fun scanPages(call: PluginCall) {
+        val limit = call.getInt("pageLimit") ?: 2
+        startScan(call, limit) { pages ->
+            Thread {
+                try {
+                    val out = com.getcapacitor.JSArray()
+                    for (uri in pages.take(limit)) {
+                        val bytes = context.contentResolver.openInputStream(uri)!!.use { it.readBytes() }
+                        out.put(JSObject().put("base64", android.util.Base64.encodeToString(bytes, android.util.Base64.NO_WRAP)).put("mime", context.contentResolver.getType(uri) ?: "image/jpeg"))
+                    }
+                    main.post { call.resolve(JSObject().put("pages", out)) }
+                } catch (e: Exception) {
+                    main.post { call.reject(e.message ?: "The scan couldn't be read") }
+                }
+            }.start()
+        }
+    }
+
+    /** Vault expiry reminders are re-planned on every unlock: drop the old ones first (ids start with [prefix]) */
+    @PluginMethod
+    fun cancelReminders(call: PluginCall) {
+        ReminderAlarms.cancelByPrefix(context, call.getString("prefix") ?: return call.reject("prefix?"), "Vault reminders refreshed")
+        call.resolve()
+    }
+
     /** The web layer saved/edited a reminder with a due time: { id, title, text, dueAt (epoch ms) }. Works offline. */
     @PluginMethod
     fun scheduleReminder(call: PluginCall) {

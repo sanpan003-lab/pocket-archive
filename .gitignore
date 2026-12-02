@@ -55,3 +55,15 @@ frontend/android/build/
 frontend/android/.gradle/
 frontend/android/app/src/main/assets/public/
 frontend/android/capacitor-cordova-android-plugins/
+
+# ── Vault (2.14.0): the master key and encrypted vault data — NEVER commit ───────────────────
+vault.key
+**/vault.key
+vault-devices.json
+vault-shares.json
+_vault/
+**/_vault/
+vault.json.enc
+**/vault.json.enc
+audit.enc
+*.key

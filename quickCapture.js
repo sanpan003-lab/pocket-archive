@@ -14,6 +14,7 @@ const path   = require('path');
 const multer = require('multer');
 const gcal   = require('./googleCalendar');
 const reminderIntent = require('./reminderIntent');
+const aiGate = require('./aiGate');
 const { convertToM4a, ffmpegAvailable } = require('./audioConvert');
 const { createProjects } = require('./projects');
 const { createAppender } = require('./quickAppend');
@@ -218,6 +219,7 @@ function isQuickId(id) {
 // ── Gemini transcription ───────────────────────────────────────────────────
 
 async function transcribe(audioPath, ext) {
+  aiGate.assertNotVault(audioPath);
   if (!process.env.GEMINI_API_KEY) throw new Error('GEMINI_API_KEY not set');
   const { GoogleGenAI } = await import('@google/genai');
   const client   = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
@@ -287,6 +289,7 @@ const IMAGE_PROMPTS = {
 };
 
 async function readImage(filePath, ext, mode = 'organize', mimeType = null) {
+  aiGate.assertNotVault(filePath);
   if (!process.env.GEMINI_API_KEY) throw new Error('GEMINI_API_KEY not set');
   const { GoogleGenAI } = await import('@google/genai');
   const client = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
@@ -448,6 +451,7 @@ Location reminders (any place, not just stores):
 ${PHONE_ACTION_PROMPT}`;
 
 async function classify({ transcript, now, recordings, candidates = '', places = '' }) {
+  aiGate.assertNotVault(transcript, candidates, recordings);
   if (!process.env.CLAUDE_API_KEY) throw new Error('CLAUDE_API_KEY not set');
   const { default: Anthropic } = await import('@anthropic-ai/sdk');
   const client = new Anthropic({ apiKey: process.env.CLAUDE_API_KEY });
@@ -510,6 +514,7 @@ Content:
 - Output only the summary — no preamble, no closing remarks, no code fences.`;
 
 async function summarize(note) {
+  aiGate.assertNotVault(note);
   if (!process.env.CLAUDE_API_KEY) throw new Error('CLAUDE_API_KEY not set');
   const { default: Anthropic } = await import('@anthropic-ai/sdk');
   const client = new Anthropic({ apiKey: process.env.CLAUDE_API_KEY });
@@ -554,6 +559,7 @@ async function summarize(note) {
 }
 
 async function suggestTitle(notes) {
+  aiGate.assertNotVault(notes);
   if (!process.env.CLAUDE_API_KEY) throw new Error('CLAUDE_API_KEY not set');
   const { default: Anthropic } = await import('@anthropic-ai/sdk');
   const client = new Anthropic({ apiKey: process.env.CLAUDE_API_KEY });

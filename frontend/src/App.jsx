@@ -16,6 +16,7 @@ import TrashPage from './pages/TrashPage';
 import CreateRecordingPage from './pages/CreateRecordingPage';
 import QuickCapturePage from './pages/QuickCapturePage';
 import QuickInboxPage from './pages/QuickInboxPage';
+import VaultPage from './pages/VaultPage';
 import ActionsPage from './pages/ActionsPage';
 import ProjectsPage from './pages/ProjectsPage';
 import ProjectDetailPage from './pages/ProjectDetailPage';
@@ -104,6 +105,7 @@ export default function App() {
             <Route path="quick/actions" element={<ActionsPage />} />
             {/* One note, opened over the inbox (deep links, widget, Back button) */}
             <Route path="quick/:id"   element={<QuickInboxPage />} />
+            <Route path="vault"        element={<VaultPage />} />
             <Route path="shared"       element={<QuickInboxPage key="shared" sharedOnly />} />
             <Route path="lists"        element={<QuickInboxPage key="lists" listsOnly />} />
             <Route path="projects"     element={<ProjectsPage />} />

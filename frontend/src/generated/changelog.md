@@ -5,6 +5,49 @@ truth: the app shows it in Settings → About → "What's new" (copied into
 `frontend/src/generated/changelog.md` by `npm run changelog`, which also runs
 before every build). Every release bumps the version and adds an entry here.
 
+## 2.13.2 — Nov 17, 2026
+
+### No more recordings that start by themselves
+- **Fixed:** Pocket Archive could start recording with nobody touching the phone (the phone’s log showed starts on a lit lock screen, even at 3 AM). The “Quick Record” entry was part of the app’s own task, so whenever Android restored or re-launched that task, the old launch was replayed and recording began. “Quick Record” (side key, Routines, S Pen, Edge panel) is now its own short-lived screen that is never restored
+- A recording can only start from a real press. Launches from Recents, restored or re-created screens, and launches made on behalf of the app while the phone is locked are **blocked** and listed as “Blocked automatic start” (Settings → Recording & shortcuts → Advanced → Recent recording starts)
+- A start from a side key, Routine or Edge panel while the lock screen has been lit for a while now asks you to confirm (3 seconds, volume up or tap)
+- **Watch:** the tile and complication now need a deliberate **hold for half a second** on the button (a tap only opens it, and it closes by itself after 8 s). A watch app that was restored or re-created never starts recording
+- New **Report as accidental** on a note: deletes it and keeps a record of what started it
+
+## 2.13.1 — Nov 17, 2026
+
+### Offline mode now works on the phone
+- **Fixed:** offline mode never worked on a real phone (2.9.0 – 2.13.0). The app couldn’t reach its own offline copy, so **Settings → Offline & storage** was empty and the screens showed “Network Error” without a connection. Now, with no connection at all (airplane mode, Wi-Fi off), the app opens with “Offline · last synced …” and your notes, search and settings
+- **Settings → Offline & storage** is never blank any more: it always shows a status (“Offline copy not set up · Set up now”, “Locked”, or what is wrong) and a one-line diagnostics summary
+- Errors in the background copy are no longer swallowed: the last problem is shown in Settings
+
+## 2.13.0 — Nov 2, 2026
+
+### Timers and alarms that never wait for the server
+- Say **“timer 10 minutes”**, **“set an alarm for 6:30”**, **“wake me at 5”** or **“remind me in 20 minutes”** and the phone sets it **at once, on the device** — also offline, and for what you say into your **watch**. Filler words (“uh”, “like”, “please”) and spoken numbers (“an hour and a half”, “twenty five minutes”) are fine
+- The recording is still saved as a note, and the server’s answer can’t set a second timer
+- If a timer, alarm or reminder can’t be set you now get a loud **“Couldn’t set your timer”** alert with strong vibration, with **Retry**, **Set manually** (number picker) and **Open Clock**
+- A buzz and “⏲ Timer set · 10 min” confirm it. Optional: have it **spoken** (Settings → Recording & shortcuts → Quick commands on this phone)
+
+## 2.12.1 — Oct 29, 2026
+
+### Reminder alerts that actually arrive
+- **Fixed:** reminders you said out loud (or from the watch or widget) never got their phone alert in 2.12.0 — a bug in the background sync stopped the alarm from being set. They do now, the moment the result comes back
+- “Remind me …” is **always** a reminder with its time, never just a calendar event. “In 2 minutes” / “in an hour and a half” are now computed exactly from when you said it
+- An alert you set is never cancelled just because the server hasn’t caught up yet; it’s only cancelled when you mark the reminder done, delete or undo it, or change its time
+- Calendar events with a time can alert too: **Settings → Places & reminders → Reminder alerts → Alert for events** (on by default)
+- Every timed reminder shows **🔔 Alert set for 3:00 PM**, or **⚠ Alert not set — tap to fix**
+- New **Alert log** in Reminder alerts: what was scheduled, fired or cancelled, and why (no note text)
+
+## 2.12.0 — Oct 29, 2026
+
+### Reminders now alert you at the due time
+- A reminder with a time now rings **on your phone** (and buzzes your watch) at that time, even offline and even when Google Calendar doesn’t. The notification has **Done**, **Snooze 10 min**, **Snooze 1 h** and **Open**
+- With app lock on, the notification just says “Reminder” — no note text on the lock screen
+- Alerts are re-armed after a restart, an app update, a time-zone change and when a reminder changes on another device. Done, delete and undo cancel the alert
+- New **Settings → Places & reminders → Reminder alerts**: turn alerts on or off (on by default), **Test reminder alert**, and a check of notifications, exact alarms and battery “Unrestricted” with a **Fix** button for each
+- Reminders added to Google Calendar now always include a popup at the due time
+
 ## 2.11.0 — Oct 26, 2026
 
 ### Settings, organized like your phone’s

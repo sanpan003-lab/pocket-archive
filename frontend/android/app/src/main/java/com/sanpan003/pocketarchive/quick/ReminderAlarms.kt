@@ -164,6 +164,11 @@ object ReminderAlarms {
         log(ctx, "scheduled", r.id, source + if (canScheduleExact(ctx)) "" else " (approximate: exact alarms not allowed)", r.dueAt)
     }
 
+    /** All entries whose id starts with [prefix] (Vault expiry reminders are re-planned as a set) */
+    fun cancelByPrefix(ctx: Context, prefix: String, reason: String) {
+        all(ctx).filter { it.id.startsWith(prefix) }.forEach { cancel(ctx, it.id, reason) }
+    }
+
     /** Done / delete / undo / moved to no time. */
     fun cancel(ctx: Context, id: String, reason: String) {
         val had = all(ctx).any { it.id == id }
@@ -296,7 +301,7 @@ object ReminderAlarms {
         Notifications.ensureChannels(ctx)
         // App lock on and locked: "Reminder" only, no note text (also on the lock screen / watch)
         val locked = runCatching { AppLock.isLocked(ctx) }.getOrDefault(false)
-        val icon = if (r.kind == "timer") "⏲" else "⏰"
+        val icon = when (r.kind) { "timer" -> "⏲"; "vault" -> "🪪"; else -> "⏰" }
         val title = if (locked) "$icon Reminder" else "$icon ${r.title}"
         val body = if (locked) "Open Pocket Archive to see it" else r.text.takeIf { it.isNotBlank() && it != r.title } ?: if (r.kind == "event") "Starting now" else "Reminder is due"
         val nid = if (test) Notifications.ID_TEST + 1 else notificationId(r.id)
@@ -319,8 +324,10 @@ object ReminderAlarms {
                 .setAutoCancel(true)
                 .setLocalOnly(localOnly)
                 .setOnlyAlertOnce(quiet)
-                .setContentIntent(Notifications.openApp(ctx, if (test) "/settings" else "/quick/${r.id}"))
-            if (!test) {
+                .setContentIntent(Notifications.openApp(ctx, if (test) "/settings" else if (r.kind == "vault") "/vault" else "/quick/${r.id}"))
+            if (!test && r.kind == "vault") {
+                b.addAction(0, "Open Vault", Notifications.openApp(ctx, "/vault")) // never a document number, never Done/Snooze
+            } else if (!test) {
                 if (r.kind == "reminder") b.addAction(0, "Done", action(ctx, ReminderAlarmReceiver.ACTION_DONE, r.id))
                 b.addAction(0, "Snooze 10 min", action(ctx, ReminderAlarmReceiver.ACTION_SNOOZE_10, r.id))
                     .addAction(0, "Snooze 1 h", action(ctx, ReminderAlarmReceiver.ACTION_SNOOZE_60, r.id))

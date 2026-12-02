@@ -48,6 +48,7 @@ function open() {
   source.addEventListener('hello', e => { handle('hello', e.data); flushOps(); });
   source.addEventListener('note', e => handle('note', e.data));
   source.addEventListener('share', e => handle('share', e.data));
+  source.addEventListener('vault', e => handle('vault', e.data)); // {type:'vault'} only — the page reloads itself
   source.onerror = () => { if (source?.readyState === EventSource.CLOSED) scheduleReopen(); };
 }
 
