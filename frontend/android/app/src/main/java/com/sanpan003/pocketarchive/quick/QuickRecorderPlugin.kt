@@ -816,7 +816,8 @@ class QuickRecorderPlugin : Plugin() {
     @PluginMethod
     fun scheduleReminder(call: PluginCall) {
         val id = call.getString("id") ?: return call.reject("id required")
-        val due = call.getDouble("dueAt")?.toLong() ?: return call.reject("dueAt required")
+        // epoch ms arrives as a Long: PluginCall.getDouble() only understands Double / Float / Int and answers null for it
+        val due = call.data.optLong("dueAt", 0L).takeIf { it > 0 } ?: return call.reject("dueAt required")
         ReminderAlarms.schedule(context, ReminderAlarms.Reminder(id, call.getString("title").orEmpty(), call.getString("text").orEmpty(), due,
             call.getString("kind") ?: "reminder", call.getString("clientId")), "saved in the app")
         call.resolve()
