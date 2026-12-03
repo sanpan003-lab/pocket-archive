@@ -17,6 +17,7 @@ import PhoneActionsSettings from '../components/PhoneActionsSettings';
 import NotificationSettings from '../components/NotificationSettings';
 import ReminderAlerts from '../components/settings/ReminderAlerts';
 import QuickCommands from '../components/settings/QuickCommands';
+import VaultKeyAlert from '../components/vault/VaultKeyAlert';
 import { AboutSection } from '../components/WhatsNew';
 import SecuritySettings from '../components/SecuritySettings';
 import CalendarSettings from '../components/CalendarSettings';
@@ -47,7 +48,7 @@ function CategoryContent({ id, lite, archive, isAdmin }) {
     case 'offline': return <OfflineSettings />;
     case 'appearance': return <>{isAdmin && <LayoutOnDevice />}<AppearanceSettings part="app" /></>;
     case 'watch': return <RecordingSettings part="watch" />;
-    case 'admin': return <>{!lite && <UsersAdmin />}{archive && <ServerStatus />}{archive && <Advanced><SyncInstructions /></Advanced>}</>;
+    case 'admin': return <><VaultKeyAlert />{!lite && <UsersAdmin />}{archive && <ServerStatus />}{archive && <Advanced><SyncInstructions /></Advanced>}</>;
     case 'about': return <><AboutSection /><Advanced><WelcomeTour /></Advanced></>;
     default: return null;
   }

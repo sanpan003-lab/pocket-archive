@@ -219,6 +219,7 @@ function createDocuments(deps) {
   const wants = note => settings().auto && note && !note.undone && note.type !== 'action' && inputsOf(note).length > 0;
 
   async function analyze(inputs, { projects = [], enabled }) {
+    require('./aiGate').assertNotVault(inputs, projects);
     if (!process.env.GEMINI_API_KEY) throw new Error('GEMINI_API_KEY not set');
     const { GoogleGenAI } = await import('@google/genai');
     const client = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });

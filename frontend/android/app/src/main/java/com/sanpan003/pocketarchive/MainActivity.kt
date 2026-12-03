@@ -27,6 +27,7 @@ class MainActivity : BridgeActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         registerPlugin(QuickRecorderPlugin::class.java)
         registerPlugin(com.sanpan003.pocketarchive.offline.OfflinePlugin::class.java)
+        registerPlugin(com.sanpan003.pocketarchive.vault.VaultPlugin::class.java)
         super.onCreate(savedInstanceState)
         startShell()
         Notifications.ensureChannels(this)

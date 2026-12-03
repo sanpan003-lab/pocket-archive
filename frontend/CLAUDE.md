@@ -236,6 +236,18 @@ inside the Android app (`android/`). The backend lives in
   `history.back()` in NativeBridge). Link to a category with `/settings/<cat>` (native notifications still use hashes).
 - Test: `fftools/s211-ui.cjs` (navigation, back, hash links, search deep links, Lite / admin / offline, two-pane).
 
+## Vault (2.14.0) — docs/vault.md
+
+- Server: `vault.js` (routes under /api/vault/*, unlock tokens, audit, sharing, export, backup), `vaultCrypto.js` (AES-256-GCM, HKDF per user,
+  `CONFIG_DIR/vault.key`), `aiGate.js` (first line of EVERY function that calls Claude/Gemini — a new AI call site needs it, `vault.test.js` fails otherwise).
+  Never import the vault from search / offline / widget / watch / Quick Capture / calendar code, never log document content,
+  never put anything but `{type:'vault'}` on the live stream, never commit `vault.key` / `_vault` (hook + .gitignore).
+- Phone: `vault/VaultPlugin.kt` (biometric-bound EC key + prompt, FLAG_SECURE, ML Kit OCR, sensitive clipboard, show-card, share PDF);
+  web: `pages/VaultPage.jsx` + `components/vault/*`, `lib/vault*.js`. NEVER await or return the Capacitor plugin object (`Vault`).
+  The unlock token lives in memory only (`lib/vaultSession.js`). Vault reminders are local alarms with ids `vault-<doc>-<days>` (kind `vault`).
+- Tests: `node --test vault.test.js` (backend folder), `node --test frontend/src/lib/vault.test.mjs`, device checklist in docs/vault.md.
+  A Vault release needs the device test on the real phone (debug build + TEST server with a fake archive, FAKE documents only).
+
 ## Every release (rule)
 
 1. Bump the version and add an entry at the top of `pocket-archive-monorepo\CHANGELOG.md` (the single

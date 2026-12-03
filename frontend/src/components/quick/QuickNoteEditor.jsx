@@ -5,9 +5,10 @@ import {
   updateQuickNote, undoQuickNote, retryQuickNote, quickAudioUrl, getRecordings,
 } from '../../lib/api';
 import { useLayout } from '../../lib/layout';
-import { QUICK_TYPES, TYPE_OPTIONS, toInputValue, describeWhen, timeAgo } from './quickMeta';
+import { QUICK_TYPES, TYPE_OPTIONS, toInputValue, describeWhen, timeAgo, organizeFailed } from './quickMeta';
 import QuickSummary, { TranscriptToggle } from './QuickSummary';
 import QuickAudio from './QuickAudio';
+import RetryBadge from './RetryBadge';
 
 const INPUT = 'w-full text-sm text-navy-900 dark:text-white bg-black/5 dark:bg-white/5 border border-navy-200 dark:border-white/20 rounded-xl px-3 py-2 outline-none focus:ring-2 focus:ring-gold-400/50';
 const LABEL = 'block text-xs font-semibold text-navy-600 dark:text-white/60 mb-1';
@@ -124,7 +125,7 @@ export default function QuickNoteEditor({ note, onClose, onChanged }) {
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-1.5 mb-1">
               <span className={`badge ${meta.badge}`}><meta.icon size={11} /> {meta.label}</span>
-              {note.status === 'needs_review' && <span className="badge badge-gold">Needs review</span>}
+              {note.status === 'needs_review' && (organizeFailed(note) ? <RetryBadge note={note} onChanged={onChanged} /> : <span className="badge badge-gold">Needs review</span>)}
               {note.undone && <span className="badge badge-slate">Undone</span>}
             </div>
             <p className="text-xs text-navy-400 dark:text-white/40">

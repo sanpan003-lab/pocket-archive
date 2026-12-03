@@ -124,6 +124,8 @@ dependencies {
     implementation "androidx.biometric:biometric:1.1.0"
     // Attachments: "Scan document" (Google ML Kit Document Scanner, on-device, free)
     implementation "com.google.android.gms:play-services-mlkit-document-scanner:16.0.0"
+    // Vault: on-device text recognition with the model BUNDLED in the app (no download, no network)
+    implementation "com.google.mlkit:text-recognition:16.0.1"
     // Galaxy Watch app link (Data Layer)
     implementation "com.google.android.gms:play-services-wearable:20.0.1"
     // Offline copy (2.9.0): encrypted local database (SQLCipher, key in the Android Keystore)

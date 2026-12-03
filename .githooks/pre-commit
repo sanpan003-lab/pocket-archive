@@ -7,7 +7,8 @@ fail=0
 
 # 1. Secret files, by name
 files=$(git diff --cached --name-only --diff-filter=ACMR)
-bad_files=$(printf '%s\n' "$files" | grep -iE '(^|/)(\.env|config\.json|keystore\.properties)$|(^|/)[^/]*service-account[^/]*\.json$|\.jks$')
+# (the Vault master key and anything inside a _vault folder are secrets too)
+bad_files=$(printf '%s\n' "$files" | grep -iE '(^|/)(\.env|config\.json|keystore\.properties)$|(^|/)[^/]*service-account[^/]*\.json$|\.jks$|(^|/)vault\.key$|(^|/)vault-(devices|shares)\.json$|(^|/)vault\.json\.enc$|(^|/)_vault(/|$)|(^|/)[^/]*\.key$')
 if [ -n "$bad_files" ]; then
   echo "pre-commit: blocked, these files must never be committed:" >&2
   printf '  %s\n' $bad_files >&2

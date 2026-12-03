@@ -528,6 +528,16 @@ app.use('/api/audio', express.static(DIRS.recordings, {
 accounts.registerPrivate(app);
 sharing.register(app);
 
+// Vault (2.14.0): passports, IDs, insurance cards — encrypted at rest, behind a biometric / password unlock token.
+// Never connected to search, the AI layer, widgets, the watch or the live stream (which only hears {type:'vault'}).
+const vault = require('./vault').createVault({
+  archivePath: ARCHIVE_PATH, configDir: users.CONFIG_DIR, users,
+  publish: (ids, event) => sharing.publish(ids, event),
+});
+vault.register(app, { express });
+setTimeout(() => { try { vault.backup(); } catch (err) { console.warn('[vault] backup failed:', err.message); } }, 60_000).unref();
+setInterval(() => { try { vault.backup(); } catch (err) { console.warn('[vault] backup failed:', err.message); } }, 24 * 3600_000).unref();
+
 // Search: your notes + what's shared with you (+ the archive for the admin) — GET /api/find
 const { createSearch } = require('./search');
 createSearch({ contexts, sharing, searchRecordings: q => searchRecordings(q), transcribe: require('./quickCapture').transcribe }).register(app);
@@ -651,6 +661,7 @@ app.get('/api/recordings/:id', (req, res) => {
 // ── AI generation helpers ─────────────────────────────────────────────────
 
 async function generateWithGemini(prompt) {
+  require('./aiGate').assertNotVault(prompt);
   const { GoogleGenerativeAI } = await import('@google/generative-ai');
   const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY);
   const model = genAI.getGenerativeModel({
@@ -664,6 +675,7 @@ async function generateWithGemini(prompt) {
 }
 
 async function generateWithClaude(prompt) {
+  require('./aiGate').assertNotVault(prompt);
   const { default: Anthropic } = await import('@anthropic-ai/sdk');
   const client = new Anthropic({ apiKey: process.env.CLAUDE_API_KEY });
   const msg = await client.messages.create({

@@ -4,7 +4,7 @@ import {
   Mic2, LayoutDashboard, Search, Star, Settings, FolderKanban,
   ChevronLeft, ChevronRight, Moon, Sun, RefreshCw, Check, AlertCircle,
   Sparkles, Mic, Calendar, BookOpen, LogOut, Trash2, MonitorDown, X,
-  Smartphone, Monitor, Share, Users, Inbox, ListChecks,
+  Smartphone, Monitor, Share, Users, Inbox, ListChecks, Lock,
 } from 'lucide-react';
 import { useLayout } from '../lib/layout';
 import { useApp } from '../context/AppContext';
@@ -21,6 +21,7 @@ const LITE_NAV = [
   { to: '/projects',    icon: FolderKanban, label: 'Projects' },
   { to: '/shared',      icon: Users,        label: 'Shared with me' },
   { to: '/calendar',    icon: Calendar,     label: 'Calendar' },
+  { to: '/vault',       icon: Lock,         label: 'Vault' },
   { to: '/search',      icon: Search,       label: 'Search' },
 ];
 // Archive items (Dashboard, Favorites, Library) are the admin's
@@ -30,6 +31,7 @@ const TOP_NAV = [
   { to: '/quick',     icon: Mic,              label: 'Quick Capture'       },
   { to: '/projects',  icon: FolderKanban,     label: 'Projects'            },
   { to: '/shared',    icon: Users,            label: 'Shared with me'      },
+  { to: '/vault',     icon: Lock,             label: 'Vault'               },
   { to: '/search',    icon: Search,           label: 'Search'              },
   { to: '/favorites', icon: Star,             label: 'Favorites'           },
 ];

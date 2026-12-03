@@ -90,6 +90,7 @@ export function confirmationFor(note) {
   if (!note) return null;
   // Smart append / "Add to …?" — the server already wrote the confirmation
   if (note.appendConfirmation) return { ...note.appendConfirmation, captureId: note.id };
+  if (note.organizeFailed && note.status === 'needs_review') return { icon: '⚠️', text: "Couldn't organize — tap to retry", tone: 'review', captureId: note.id, retry: true };
   if (note.status === 'needs_review') return { icon: '⚠️', text: 'Saved — needs review', tone: 'review' };
 
   const calendarFailed = note.googleSync === 'failed';
@@ -239,3 +240,6 @@ export function directionsUrl(place) {
 
 /** "Updated 3×" — later voice updates and merged notes */
 export const updateCount = note => (note.updates || []).length;
+
+/** The AI couldn't organize this capture (after the server's retry): show the tap-to-retry badge. */
+export const organizeFailed = note => !!note && note.organizeFailed === true && note.status === 'needs_review' && !note.undone;

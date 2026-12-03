@@ -178,6 +178,7 @@ function createProjects({ archivePath, getNote, listNotes, updateNote, onChange 
   }
 
   async function summarizeProject(p) {
+    require('./aiGate').assertNotVault(p);
     if (!process.env.CLAUDE_API_KEY) throw new Error('CLAUDE_API_KEY not set');
     const notes = p.noteIds.map(getNote).filter(n => n && !n.undone)
       .sort((a, b) => (a.capturedAt || a.createdAt || '').localeCompare(b.capturedAt || b.createdAt || ''));
