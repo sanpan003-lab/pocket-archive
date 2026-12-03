@@ -718,8 +718,78 @@ function applyFields(note, fields, { recordingExists }) {
 const newItemId = () => `it_${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
 
 function cleanItemText(text) {
-  const t = String(text ?? '').replace(/\s+/g, ' ').trim().replace(/[.,;]+$/, '').slice(0, 120);
+  const t = String(text ?? '').replace(/\s+/g, ' ').trim().replace(/[.,;]+$/, '').slice(0, 2000); // a sanity cap, never a visible cut
   return t ? t[0].toUpperCase() + t.slice(1) : '';
+}
+
+const CHECK_ON  = '☑✓✔☒';
+const MARKS     = `☐${CHECK_ON}•▪●◦`;
+const LINE_MARK = /^(?:([☑✓✔☒])|[☐•▪●◦]|[-*–—](?=\s)|\d{1,3}[.)](?=\s))\s*/;
+
+/**
+ * Typed / pasted list text → { title, items: [{ text, done }] }.
+ * Splits on ☐ ☑ ✓ • - * "1." markers and line breaks (marker characters are stripped; ☑/✓ keep the item ticked),
+ * on commas when a single line has 3+ comma-separated parts, and uses text before the first marker as the TITLE
+ * (never an item). `raw` = array of strings or { text, done }. Items are never truncated.
+ */
+function parseTypedItems(raw, { hasTitle = false } = {}) {
+  const entries = (Array.isArray(raw) ? raw : []).map(x => (x && typeof x === 'object' ? x : { text: x }));
+  const items = [];
+  let title = '';
+  entries.forEach((entry, idx) => {
+    let s = String(entry.text ?? '').replace(/\r\n?/g, '\n');
+    s = s.replace(new RegExp(`[ \t]*([${MARKS}])[ \t]*`, 'g'), '\n$1 ');          // every box/bullet starts a line
+    if (/^\s*1[.)]\s/.test(s)) s = s.replace(/[ \t]+(?=\d{1,3}[.)]\s)/g, '\n');   // "1. milk 2. eggs 3. bread"
+    const lines = s.split('\n').map(l => l.trim()).filter(Boolean);
+    const rows = lines.map(l => {
+      const m = LINE_MARK.exec(l);
+      return { marked: !!m, done: !!m?.[1], text: m ? l.slice(m[0].length) : l };
+    });
+    const firstMarked = rows.findIndex(r => r.marked);
+    let start = 0;
+    if (firstMarked > 0) {                       // text before the first box = the list's title
+      const lead = rows[0].text;
+      if (idx === 0 && !title && !hasTitle && rows[0].text) { title = lead; start = 1; }
+      else if (hasTitle && lead.toLowerCase() === '') start = 1;
+    }
+    let out = rows.slice(start);
+    if (firstMarked < 0 && out.length === 1 && !entry.done) {                         // "milk, eggs and bananas, bread"
+      const parts = splitTopLevelCommas(out[0].text);
+      const last = parts[parts.length - 1] || '';
+      if (parts.length >= 3 || (parts.length === 2 && /\sand\s/i.test(last))) {
+        const tail = last.split(/\s+and\s+/i).map(t => t.trim()).filter(Boolean);   // "…, eggs and bananas"
+        out = [...parts.slice(0, -1), ...tail].map(text => ({ text, done: false }));
+      }
+    }
+    for (const r of out) items.push({ text: cleanItemText(r.text), done: !!r.done || !!entry.done });
+  });
+  return { title: cleanItemText(title), items: items.filter(i => i.text).slice(0, 100) };
+}
+
+/** Comma split that ignores commas inside (parentheses). */
+function splitTopLevelCommas(text) {
+  const parts = []; let depth = 0, cur = '';
+  for (const ch of String(text)) {
+    if (ch === '(') depth++; else if (ch === ')') depth = Math.max(0, depth - 1);
+    if (ch === ',' && depth === 0) { parts.push(cur); cur = ''; } else cur += ch;
+  }
+  parts.push(cur);
+  return parts.map(p => p.replace(/^\s*(?:and|&)\s+/i, '').trim()).filter(Boolean);
+}
+
+const itemKey = t => String(t).toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+/** Same list in the AI's cleaner wording? (same count, each pair equal or one contains the other, ignoring case/punctuation) */
+function sameItems(typed, ai) {
+  if (!Array.isArray(ai) || !ai.length || typed.length !== ai.length) return false;
+  return typed.every((t, i) => {
+    const a = itemKey(typed[i].text), b = itemKey(typeof ai[i] === 'object' ? ai[i]?.text : ai[i]);
+    return a && b && (a === b || a.includes(b) || b.includes(a));
+  });
+}
+/** Prefer the AI's cleaned item text when it has the same items (keeping ticks); otherwise what was typed. */
+function reconcileItems(typed, ai) {
+  if (!sameItems(typed, ai)) return typed;
+  return typed.map((t, i) => ({ ...t, text: cleanItemText(typeof ai[i] === 'object' ? ai[i].text : ai[i]) || t.text }));
 }
 
 /** Strings (classifier) or {id,text,done} (edits) → [{ id, text, done }]; keeps ids/done of matching items. */
@@ -1456,7 +1526,8 @@ function createQuickCapture(deps) {
       if (typed.body) note.content = typed.body;
       else if (note.source === 'image' || note.source === 'list') note.content = typed.caption || '';
       if (typed.items?.length) {
-        note.items = normalizeItems(typed.items, note.type === 'errand' ? note.items : []);
+        const typedItems = typed.items.map(t => ({ text: t, done: (typed.done || []).some(d => itemKey(d) === itemKey(t)) }));
+        note.items = normalizeItems(reconcileItems(typedItems, cls.items), note.type === 'errand' ? note.items : []);
         applyTypedDone(note);
         if (note.type !== 'errand') note.format = 'list';
       }
@@ -1588,9 +1659,10 @@ function createQuickCapture(deps) {
     // A typed note (body) or checklist (items) through the same pipeline as voice.
     app.post('/api/quick/text', async (req, res) => {
       const b = req.body || {};
-      const title = cleanText(b.title, 120);
       const body  = cleanText(b.body, 20000);
-      const items = cleanList(b.items);
+      const parsed = parseTypedItems(b.items, { hasTitle: !!cleanText(b.title, 120) });
+      const title = cleanText(b.title, 120) || parsed.title.slice(0, 120);
+      const items = parsed.items.map(i => i.text);
       if (!title && !body && !items.length) return res.status(400).json({ error: 'Write something first' });
       rememberOrigin(req);
       const clientId = typeof b.clientId === 'string' ? b.clientId.slice(0, 64) : null;
@@ -1602,7 +1674,7 @@ function createQuickCapture(deps) {
       const note = blankNote(newId(), now, {
         clientId,
         source: items.length ? 'list' : 'text',
-        typed: { title, body, items, done: doneTexts(b.items) },
+        typed: { title, body, items, done: parsed.items.filter(i => i.done).map(i => i.text) },
         aiOrganize: wantsAi(b.aiOrganize),
         color: pickColor(b.color),
         pinned: b.pinned === true,
@@ -2562,6 +2634,6 @@ module.exports = {
   // exported for tests
   _internal: {
     textConflict, applyFields, applyReminderIntent, normalizeWhen, parseZoned, toZonedIso, desiredGoogleEvent, describeNow, syncGoogle, confirmationFor,
-    classifyWithRetry, CLASSIFY_SYSTEM, normalizeItems, isActiveArrival, arrivalExpiresOn, errandDescription, isActiveGeo,
+    parseTypedItems, reconcileItems, classifyWithRetry, CLASSIFY_SYSTEM, normalizeItems, isActiveArrival, arrivalExpiresOn, errandDescription, isActiveGeo,
   },
 };

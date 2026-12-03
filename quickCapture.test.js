@@ -166,3 +166,63 @@ for (const plan of ['full', 'lite']) {
     } finally { t.close(); }
   });
 }
+
+// ── pasted / typed lists (qn_1795651148534_muejh1) ────────────────────────────
+// Exactly what was stored in that note's typed.items[0] (already cut at 120 chars by the old code):
+const PASTED_STORED = 'Thanksgiving stuff walmart ☐ Green bean French cut 8 cans (4 cans in pack) ☐ Fried onions big can ☐ Cream of mushroom lo';
+// The full paste (her own copy of the list, qn_1795649980475_urnt55), as one line:
+const PASTED_FULL = 'Thanksgiving stuff walmart ☐ Green bean French cut 8 cans (4 cans in pack) ☐ Fried onions big can ☐ Cream of mushroom low sodium 4 cans ☐ Unsalted butter 2 pack ☐ Bread ☐ Strawberry jam ☐ Pumpkin seeds (green color)';
+const texts = r => r.items.map(i => i.text);
+
+test('parse: exact stored paste → title + items, no ☐, title not an item', () => {
+  const r = _internal.parseTypedItems([PASTED_STORED]);
+  assert.strictEqual(r.title, 'Thanksgiving stuff walmart');
+  assert.deepStrictEqual(texts(r), ['Green bean French cut 8 cans (4 cans in pack)', 'Fried onions big can', 'Cream of mushroom lo']);
+});
+
+test('parse: full paste is never truncated (7 items, last one complete)', () => {
+  const r = _internal.parseTypedItems([PASTED_FULL]);
+  assert.strictEqual(r.title, 'Thanksgiving stuff walmart');
+  assert.strictEqual(r.items.length, 7);
+  assert.strictEqual(texts(r)[2], 'Cream of mushroom low sodium 4 cans');
+  assert.strictEqual(texts(r)[6], 'Pumpkin seeds (green color)');
+  assert.ok(r.items.every(i => !/[☐☑]/.test(i.text)));
+  const long = 'x'.repeat(300);
+  assert.strictEqual(_internal.parseTypedItems([`☐ ${long}`]).items[0].text.length, 300);
+});
+
+test('parse: ☑ ✓ keep ticks; bullets, dashes, stars, numbers, newlines and commas all split', () => {
+  const p = _internal.parseTypedItems;
+  assert.deepStrictEqual(p(['Trip ☑ Milk ☐ Eggs ✓ Bread']).items.map(i => [i.text, i.done]), [['Milk', true], ['Eggs', false], ['Bread', true]]);
+  assert.deepStrictEqual(texts(p(['Shopping\n• milk\n- eggs\n* bread\n1. jam\n2) tea'])), ['Milk', 'Eggs', 'Bread', 'Jam', 'Tea']);
+  assert.deepStrictEqual(texts(p(['1. milk 2. eggs 3. bread'])), ['Milk', 'Eggs', 'Bread']);
+  assert.deepStrictEqual(texts(p(['milk, eggs and bananas'])), ['Milk', 'Eggs', 'Bananas']);
+  assert.deepStrictEqual(texts(p(['Green bean (8 cans, 4 per pack)'])), ['Green bean (8 cans, 4 per pack)']); // commas inside () stay
+  assert.deepStrictEqual(texts(p(['Milk', 'Eggs'])), ['Milk', 'Eggs']);                                       // already separate items
+});
+
+test('reconcile: AI wording wins when it has the same items (ticks kept); otherwise what was typed', () => {
+  const typed = [{ text: 'Green bean french cut 8 cans', done: true }, { text: 'Fried onions big can', done: false }];
+  const r = _internal.reconcileItems(typed, ['Green bean French cut, 8 cans', 'Fried onions, big can']);
+  assert.deepStrictEqual(r.map(i => [i.text, i.done]), [['Green bean French cut, 8 cans', true], ['Fried onions, big can', false]]);
+  assert.strictEqual(_internal.reconcileItems(typed, ['Bread', 'Jam']), typed);          // different items
+  assert.strictEqual(_internal.reconcileItems(typed, ['Green bean']), typed);            // different count
+});
+
+for (const [label, classifyFn] of [
+  ['AI fails → local split', async () => { throw new Error('503'); }],
+  ['AI succeeds with the same items → AI list', async () => cls({ type: 'errand', title: 'Walmart Thanksgiving shopping', items: ['Green bean French cut 8 cans (4 cans in pack)', 'Fried onions big can', 'Cream of mushroom low sodium 4 cans'] })],
+]) {
+  test(`POST /api/quick/text with the pasted list (${label})`, async () => {
+    const t = await boot({ classifyFn });
+    try {
+      const r = await t.post('/api/quick/text', { items: [PASTED_FULL.split(' ☐ Unsalted')[0]] });
+      const note = t.read(r.body.note.id);
+      assert.strictEqual(note.items.length, 3);
+      assert.deepStrictEqual(note.items.map(i => i.text), ['Green bean French cut 8 cans (4 cans in pack)', 'Fried onions big can', 'Cream of mushroom low sodium 4 cans']);
+      assert.ok(note.items.every(i => !/[☐☑]|Thanksgiving/.test(i.text)));
+      assert.strictEqual(note.title, 'Thanksgiving stuff walmart');
+      if (label.startsWith('AI fails')) assert.strictEqual(note.organizeFailed, true);
+    } finally { t.close(); }
+  });
+}
