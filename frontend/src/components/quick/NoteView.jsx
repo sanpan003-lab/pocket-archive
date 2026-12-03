@@ -2,9 +2,10 @@ import { useEffect, useRef, useState } from 'react';
 import { ArrowLeft, X, ChevronLeft, ChevronRight, Pin, FolderKanban } from 'lucide-react';
 import { useAppearance } from '../../context/appearanceStore';
 import { useIsMobile } from '../../hooks/useIsMobile';
-import { QUICK_TYPES, describeWhen } from './quickMeta';
+import { QUICK_TYPES, describeWhen, organizeFailed } from './quickMeta';
 import NoteContent from './NoteContent';
 import NoteToolbar from './NoteToolbar';
+import RetryBadge from './RetryBadge';
 import { noteColorStyle, resolveOpenStyle } from './noteHelpers';
 import AskPrompt from './AskPrompt';
 import SharedBadge from './SharedBadge';
@@ -24,7 +25,7 @@ function NoteHeader({ note, projectName }) {
     <header className="min-w-0">
       <div className="flex flex-wrap items-center gap-1.5">
         <span className={`badge ${meta.badge}`}><meta.icon size={11} /> {note.format === 'list' && note.type !== 'errand' ? 'List' : meta.label}</span>
-        {review && <span className="badge badge-orange">Needs review</span>}
+        {review && (organizeFailed(note) ? <RetryBadge note={note} /> : <span className="badge badge-orange">Needs review</span>)}
         {note.undone && <span className="badge badge-slate">Deleted</span>}
         {note.pinned && <span className="badge badge-gold"><Pin size={11} /> Pinned</span>}
         <SharedBadge note={note} />

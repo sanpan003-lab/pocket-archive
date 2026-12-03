@@ -4,12 +4,13 @@ import { geoLabel } from '../../lib/geoLabel';
 import { quickAudioUrl, quickMediaUrl, attachmentFileUrl, attachmentThumbUrl, pageUrl, pageThumbUrl } from '../../lib/api';
 import { coverOf, DOC_TYPES } from '../../lib/documents';
 import { useAppearance, useHaptics } from '../../context/appearanceStore';
-import { QUICK_TYPES, REVIEW_ACCENT, describeWhen, cardTime } from './quickMeta';
+import { QUICK_TYPES, REVIEW_ACCENT, describeWhen, cardTime, organizeFailed } from './quickMeta';
 import QuickSummary from './QuickSummary';
 import QuickAudio from './QuickAudio';
 import AskPrompt from './AskPrompt';
 import NoteContent from './NoteContent';
 import NoteToolbar from './NoteToolbar';
+import RetryBadge from './RetryBadge';
 import SharedBadge, { PersonDot } from './SharedBadge';
 import ActionChip from './ActionChip';
 import { OfflineBadge } from '../offline/OfflineNote';
@@ -138,7 +139,7 @@ export default function NoteCard({
               {note.pinned && <Pin size={13} className="text-gold-500 fill-current" aria-label="Pinned" />}
               <SharedBadge note={note} compact={grid} />
               <ActionChip note={note} />
-              {review &&<span className="badge badge-orange">Needs review</span>}
+              {review && (organizeFailed(note) ? <RetryBadge note={note} onChanged={onChanged} /> : <span className="badge badge-orange">Needs review</span>)}
               {pending && <span className="badge badge-gold">Waiting for your answer</span>}
               {note.undone && <span className="badge badge-slate">Deleted</span>}
               <OfflineBadge note={note} />

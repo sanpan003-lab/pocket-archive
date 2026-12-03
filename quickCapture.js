@@ -397,6 +397,7 @@ Choose "type":
 - "event": something scheduled for a specific day (appointment, meeting, call, pickup). Fill start/end.
 - "reminder": a task or to-do ("remind me to…", "I need to…", "don't forget…"). Put any deadline in dueDate. EVERY "remind me …" / "set a reminder …" request is a reminder, never an event, even with a time ("remind me at 3 to call Mom", "remind me in 5 minutes to check the oven": dueDate is that time, with the UTC offset).
 - "errand": a trip to a store or place to buy or pick up things, and/or a list of things to get ("Tomorrow I need to go to Publix for milk and eggs", "Remind me when I get to Publix to buy soda", "Pick up at Home Depot: screws, tape", "I need milk, bread and coffee"). Prefer "errand" over "event" or "reminder" whenever the memo lists things to buy or get, or ties a task to arriving at a store.
+- A memo that is mostly a run of things to buy or get is an "errand" with items even when nobody says "list" or names a store: "milk, eggs, bread", "we need milk, eggs and bananas", "grocery list milk eggs bread", "eggs, butter, flour for the cake". Two or more purchasable things = a checklist. Do not answer "note" for these.
 - "note_link": the memo adds information to ONE of the listed recordings (same topic, person, or case). Set linkedRecordingId to that recording's id and linkConfidence to how sure you are (0–1). Only choose this when linkConfidence >= 0.7; otherwise use "note".
 - "note": anything else.
 
@@ -431,6 +432,7 @@ You also get CANDIDATES: open errands with their items, active projects, quick n
 - explicitTarget: true when the memo itself names the target ("my Publix list", "the dentist", "the Tesla drawer project", "add to Pocket Archive", "this is for X", "add this to my X notes").
 - targetName: the target as spoken when explicitTarget is true (e.g. "Pocket Archive", "Publix list"), even if no candidate matches; otherwise "".
 - confidence 0–1: how sure the memo is about that target. Explicit references: 0.9+. Implicit matches only when the memo clearly continues the target (same store, topic, people, or thing); weigh recent targets higher; unrelated memos are "create". An ambiguous continuation is 0.6–0.8.
+- "add tomatoes and onions to groceries" / "put paper towels on the grocery list" names an existing list by a short or partial name: append to the matching open errand in CANDIDATES (groceries ≈ a "Grocery list", "Groceries" or "Publix" shopping list), explicitTarget true, addItems ["Tomatoes", "Onions"], confidence 0.9. With no matching candidate, action "create" an errand titled "Groceries" with those items.
 - A short memo that only names more things to get ("also need milk", "and paper towels") continues the most recent open errand: append with confidence 0.9.
 - Append to a NOTE only when the memo adds detail to that same specific thing. A separate idea, bug, task or item that merely shares a topic or product name with a note ("Pocket Archive idea: …" after "Pocket Archive bug: …") is "create" — related notes are grouped by projects, not merged — UNLESS the memo explicitly says to add it somewhere (next rule).
 - Explicit "add to" phrasing ALWAYS appends, whatever is being added: "I want to add to Pocket Archive: …", "add this to my Pocket Archive notes", "this is for Pocket Archive", "put this under the kitchen project" → action "append", explicitTarget true, targetName as spoken (e.g. "Pocket Archive"), confidence 0.95, appendText = what to add. Set targetId only when exactly one candidate is meant (a project, list or a single note); when several notes share that name, or nothing matches, leave targetId "" — the app groups them into a project.
@@ -492,6 +494,23 @@ async function classify({ transcript, now, recordings, candidates = '', places =
     if (!m) throw new Error('Claude returned no JSON');
     return JSON.parse(m[0]);
   }
+}
+
+/**
+ * classify() with one retry (a transient 503 / timeout / bad JSON should not demote a capture to a plain note).
+ * Throws the last error when both attempts fail; the caller then saves the note flagged organizeFailed.
+ */
+async function classifyWithRetry(args, { classifyFn = classify, attempts = 2, delayMs = 1500 } = {}) {
+  let lastErr;
+  for (let i = 0; i < attempts; i++) {
+    try { return await classifyFn(args); }
+    catch (err) {
+      lastErr = err;
+      console.warn(`[quick] Classification attempt ${i + 1}/${attempts} failed: ${err.message}`);
+      if (i < attempts - 1 && delayMs > 0) await new Promise(r => setTimeout(r, delayMs));
+    }
+  }
+  throw lastErr;
 }
 
 // ── Claude summary ─────────────────────────────────────────────────────────
@@ -886,6 +905,7 @@ function shortWhen(value) {
 function confirmationFor(note, recordingTitle) {
   if (note.type === 'action' && note.action) return { icon: PHONE_ICON[note.action.kind] || '⚡', text: note.title, tone: 'success', actionId: note.id };
   if (note.appendConfirmation) return { ...note.appendConfirmation, captureId: note.id };
+  if (note.organizeFailed && note.status === 'needs_review') return { icon: '⚠️', text: "Couldn't organize — tap to retry", tone: 'review', captureId: note.id, retry: true };
   if (note.status === 'needs_review') return { icon: '⚠️', text: 'Saved — needs review', tone: 'review' };
   if (note.geo) {
     const verb = note.geo.when === 'leave' ? 'when you leave' : 'when you get to';
@@ -1358,12 +1378,15 @@ function createQuickCapture(deps) {
     setInterval(() => smart().sweepPending().catch(() => {}), 30_000).unref?.();
   }
 
+  // Full and Lite accounts share this pipeline (Lite only changes the screens). One retry, then the caller flags the note.
+  const classifyOnce = args => classifyWithRetry(args, { classifyFn: deps.classifyFn || classify, delayMs: deps.retryDelayMs ?? 1500 });
+
   // Transcribe → classify → act → save. Never throws for AI failures:
   // the capture is kept as a "needs_review" note instead.
   async function runPipeline(note, now) {
     const ext = path.extname(note.audioFile).slice(1);
     try {
-      note.transcript = await transcribe(path.join(store.audioDir, note.audioFile), ext);
+      note.transcript = await (deps.transcribeFn || transcribe)(path.join(store.audioDir, note.audioFile), ext);
     } catch (err) {
       console.warn(`[quick] Transcription failed for ${note.id}: ${err.message}`);
       note.error = `Transcription failed: ${err.message}`;
@@ -1372,7 +1395,7 @@ function createQuickCapture(deps) {
     if (note.transcript) {
       try {
         const recordings = deps.getRecentRecordings(100);
-        note.classification = await classify({ transcript: note.transcript, now, recordings, candidates: smart().candidates(now), places: places?.placesForPrompt() || '' });
+        note.classification = await classifyOnce({ transcript: note.transcript, now, recordings, candidates: smart().candidates(now), places: places?.placesForPrompt() || '' });
         const pa = phone.normalize(note.classification.phoneAction);
         if (pa && !pa.alsoNote) return finalize(await phone.convert(note, pa)); // a command: action entry only
         applyFields(note, note.classification, deps);
@@ -1388,6 +1411,7 @@ function createQuickCapture(deps) {
       note.error = 'No speech detected';
     }
 
+    note.organizeFailed = !note.classification && !!note.error && note.error !== 'No speech detected';
     if (!note.classification) {
       note.type    = 'note';
       note.status  = 'needs_review';
@@ -1419,7 +1443,7 @@ function createQuickCapture(deps) {
     try {
       if (!text.trim()) throw new Error('Nothing to organize');
       const recordings = deps.getRecentRecordings(100);
-      const cls = await classify({ transcript: text, now, recordings, candidates: smart().candidates(now), places: places?.placesForPrompt() || '' });
+      const cls = await classifyOnce({ transcript: text, now, recordings, candidates: smart().candidates(now), places: places?.placesForPrompt() || '' });
       // A typed checklist added to a list: the typed items are the items to add
       if (typed.items?.length && cls.action === 'append' && !(cls.addItems || []).length) cls.addItems = typed.items;
       note.classification = cls;
@@ -1443,6 +1467,7 @@ function createQuickCapture(deps) {
       console.warn(`[quick] Organizing typed note ${note.id} failed: ${err.message}`);
       note.error = `AI organize failed: ${err.message}`;
     }
+    note.organizeFailed = !note.classification && !!note.error;
     if (!note.classification) {
       saveAsTyped(note);
       note.status = 'needs_review';
@@ -1848,14 +1873,14 @@ function createQuickCapture(deps) {
         const captured = new Date(note.capturedAt || note.createdAt);
         const at = isNaN(captured) ? new Date() : captured;
         if (note.typed && note.source !== 'voice') {
-          Object.assign(note, { classification: null, error: null, status: 'ok' });
+          Object.assign(note, { classification: null, error: null, status: 'ok', organizeFailed: false });
           if (note.source === 'image' && note.media && !note.mediaText) {
             try { note.mediaText = await readImage(path.join(store.mediaDir, note.media.file), note.media.ext, 'organize'); }
             catch (err) { note.error = `Reading the photo failed: ${err.message}`; }
           }
           await runTextPipeline(note, at);
         } else {
-          Object.assign(note, { transcript: null, classification: null, error: null, status: 'ok' });
+          Object.assign(note, { transcript: null, classification: null, error: null, status: 'ok', organizeFailed: false });
           await runPipeline(note, at);
         }
         res.json(captureResponse(note));
@@ -2537,6 +2562,6 @@ module.exports = {
   // exported for tests
   _internal: {
     textConflict, applyFields, applyReminderIntent, normalizeWhen, parseZoned, toZonedIso, desiredGoogleEvent, describeNow, syncGoogle, confirmationFor,
-    normalizeItems, isActiveArrival, arrivalExpiresOn, errandDescription, isActiveGeo,
+    classifyWithRetry, CLASSIFY_SYSTEM, normalizeItems, isActiveArrival, arrivalExpiresOn, errandDescription, isActiveGeo,
   },
 };
