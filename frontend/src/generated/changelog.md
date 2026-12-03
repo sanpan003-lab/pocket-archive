@@ -5,6 +5,22 @@ truth: the app shows it in Settings → About → "What's new" (copied into
 `frontend/src/generated/changelog.md` by `npm run changelog`, which also runs
 before every build). Every release bumps the version and adds an entry here.
 
+## 2.14.0 — Dec 3, 2026
+
+### Vault: passports, IDs and cards, locked behind your fingerprint
+- New **Vault** in the menu (Lite too): passports, driver’s licenses, state IDs, insurance cards, SSN cards, birth certificates, vehicle registration and more, organized by person (Me, Minal, Riyaan, Mom, Dad + “Add person”)
+- Opens with your **fingerprint every time** (phone) or your **password again** (web). Locks when you leave, after a minute in the background, and after 5 minutes. No screenshots or app-switcher preview on Vault screens
+- Encrypted on the NAS (AES-256-GCM), never sent to any AI, never in search, widgets, the watch or notifications
+- **Scan** front and back (auto-crop) or import a photo / PDF; the phone reads the text **on the device** (nothing leaves it) to suggest name, number and dates — you confirm before saving
+- Numbers are hidden (•••• 1234) until **Show**; **Copy** clears the clipboard after 30 seconds; **Show card** goes full screen at maximum brightness
+- **Expiry reminders** (passport 6 months + 1 month before, others 60 + 14 days; editable) — “Passport for Minal expires on …”, never a number
+- Works **offline** from an encrypted copy on the phone; share a document read-only with another account (and take it back any time); export one document as a PDF (fresh fingerprint, with a warning that the file is not encrypted); **Activity** log of every open, view, export and share
+
+### Fixes
+- **Reminders set from the phone** now schedule their alarm correctly (the due time was read the wrong way on the phone, so only the server sync armed them)
+- **Quick capture:** if sorting a note fails it is retried once; if it still fails the note shows **“Couldn’t organize — tap to retry”** instead of silently staying plain
+- **Lists:** better detection of spoken and typed lists, and a pasted list is split into clean items (never truncated)
+
 ## 2.13.2 — Nov 17, 2026
 
 ### No more recordings that start by themselves
