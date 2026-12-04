@@ -42,6 +42,24 @@ fetches the new build, and the CHANGELOG tells her to close and reopen the app o
   from the copy and `WebOfflineBanner` says "Offline — showing your notes as of …" (read-only: writes fail). Notes, lists, projects only — never the
   Vault, accounts, push, the capture key, admin data or media. Wiped on sign-out. Stored in the browser's own storage (not encrypted, unlike the Android app).
 
+## Document scanner on the web (2.15.1)
+
+- Android keeps ML Kit (`QuickRecorder.scanUpload / captureDocument / scanPages`). Everything else uses `components/scan/ScannerModal.jsx`, opened with
+  `scanWeb({ mode: 'pages' | 'single', pageLimit, title, vault })` (`lib/scan/scanBus.js`; `ScannerHost` is mounted once in App and lazy-loads the modal).
+- Engine `lib/scan/scanEngine.js` = OpenCV.js (`@techstark/opencv-js`, free, ~10 MB): Canny + contours → the biggest 4-corner outline (fallback: tilted box), perspective warp,
+  enhance (color = flat-field lighting fix, bw = adaptive threshold, original). It is loaded with a <script> tag from `opencv.js?url` ONLY when a scanner opens.
+  **Never `import()` or `await` the library through the bundler**: its CommonJS wrapper makes the module "thenable" and the page hangs forever (found the hard way).
+  `loadCv()` resolves `{ cv }` (wrapped) for the same reason.
+- Live view: rear camera, a check every ~240 ms, outline on an overlay canvas, auto shot after ~1.2 s of holding still (Auto can be switched off). Grab the video frame BEFORE
+  stopping the camera. No camera / denied / OpenCV can't load → "Take Photo / Choose from library" (same pipeline; without OpenCV the whole picture is used and it says so).
+- Where it is used: Attach sheet (`scanWebInto`: 1 page → JPG attachment, several → `uploadNoteScanPages` = one scan, the server builds the PDF), + menu (`scanWebNewDocument` →
+  `POST /api/quick/document`, kind scan — the receipt / document path), PagesEditor add pages / retake, Vault `DocEditor` (front / back, `vault: true`).
+- Vault rule: pictures are only in memory (blobs revoked on close); the scanner makes no network calls and writes nothing to IndexedDB / localStorage / caches (`scan.test.mjs`
+  checks the source); the caller uploads to `/api/vault/files` only. There is no OCR on the web (Android has ML Kit on device).
+- Tests: `node --test src/lib/scan/scan.test.mjs`; browser: Edge + a camera stand-in (a canvas stream of a sample receipt) for the live view, edge detection, auto shot and enhance;
+  Playwright WebKit (iPhone 15) for the fallback, pages, upload and the Vault. **Playwright's WebKit on Windows crashes when it loads OpenCV's wasm**, so the WebKit run blocks the
+  OpenCV file on purpose (it also proves the scanner degrades gracefully). Real Safari must be checked by hand.
+
 ## Test
 
 - `node --test ios.test.js` (backend folder), `node --test src/lib/ios.test.mjs` (frontend).

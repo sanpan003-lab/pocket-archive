@@ -5,6 +5,16 @@ truth: the app shows it in Settings → About → "What's new" (copied into
 `frontend/src/generated/changelog.md` by `npm run changelog`, which also runs
 before every build). Every release bumps the version and adds an entry here.
 
+## 2.15.1 — Dec 4, 2026
+
+### Document scanner for iPhone and the web
+- **Scan document** now works in Safari and the Home Screen app: a live view from the back camera finds the page on its own, draws an outline around it, takes the picture when you hold still, straightens and crops it, and cleans it up (**Color**, **B&W** for receipts, or **Original**)
+- **Several pages**: add pages, reorder, retake or delete one, then save. Several pages become one scan (a PDF with editable pages); a single page is saved as a picture
+- It is in the same places as on Android: **Attach → Scan document** on a note, **+ → Scan document** (receipts, forms and cards are read like any scan), **Add pages / Retake** in a scan, and **Scan** for the front and back in the **Vault**
+- The Vault scan stays in memory until you save it in the Vault: nothing is kept in the browser and nothing is sent to be read
+- If the camera is blocked or missing you get **Take Photo** and **Choose from library** instead, and they use the same page-finder. The scanner (about 10 MB) only downloads the first time you open it, so the app itself stays fast
+- The Android app keeps its own scanner
+
 ## 2.15.0 — Dec 3, 2026
 
 ### iPhone support (Safari / Home Screen app)

@@ -259,6 +259,11 @@ inside the Android app (`android/`). The backend lives in
 - Tests: `node --test ios.test.js` (backend), `node --test src/lib/ios.test.mjs`; browser runs with Playwright WebKit (iPhone 15) and Edge + a virtual authenticator.
   Passkeys can't be tested in WebKit Playwright; localhost (not 127.0.0.1) is the WebAuthn origin.
 
+## Web scanner (2.15.1) — docs/iphone.md
+
+- Android = ML Kit. Web / iPhone Home Screen app = `components/scan/ScannerModal` (OpenCV.js, loaded by a <script> tag on demand — NEVER import/await the library through the bundler:
+  it hangs). Open it with `scanWeb()`; used by Attach, the + menu, PagesEditor and the Vault editor. Vault scans are memory-only and make no network calls (`scan.test.mjs`).
+
 ## Every release (rule)
 
 1. Bump the version and add an entry at the top of `pocket-archive-monorepo\CHANGELOG.md` (the single

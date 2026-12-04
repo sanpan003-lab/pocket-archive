@@ -1,7 +1,7 @@
 {
   "name": "pocket-archive",
   "private": true,
-  "version": "2.15.0",
+  "version": "2.15.1",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -25,6 +25,7 @@
     "@capacitor/share": "8.0.2",
     "@protomaps/basemaps": "5.7.2",
     "@simplewebauthn/browser": "^14.0.0",
+    "@techstark/opencv-js": "^4.10.0-release.1",
     "axios": "^1.15.2",
     "framer-motion": "^12.38.0",
     "lucide-react": "^1.12.0",

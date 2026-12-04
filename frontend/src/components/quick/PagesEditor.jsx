@@ -10,6 +10,7 @@ import {
 } from '../../lib/api';
 import { browserImage, imageThumb, pickFiles } from '../../lib/attachments';
 import { isNative } from '../../lib/platform';
+import { scanWeb } from '../../lib/scan/scanBus';
 import { pickNativePhoto } from '../../native/camera';
 import { QuickRecorder } from '../../native/quickRecorder';
 import { NOTE_UPDATED } from '../../lib/opsQueue';
@@ -94,7 +95,7 @@ function ScanPages({ note, att, run, onEdit, onRetake, coverId }) {
             </div>
             <div className="flex flex-wrap justify-center">
               <Btn icon={Pencil} label={`Edit page ${i + 1} (rotate, crop, mark up)`} onClick={() => onEdit({ att, page: p, index: i })} />
-              <Btn icon={isNative ? ScanLine : Camera} label={`Retake page ${i + 1}`} onClick={() => onRetake({ att, page: p })} />
+              <Btn icon={ScanLine} label={`Retake page ${i + 1}`} onClick={() => onRetake({ att, page: p })} />
               {p.original && <Btn icon={Undo2} label={`Restore page ${i + 1} as scanned`} onClick={() => run('Restoring…', () => restoreScanPage(note.id, att.id, p.id))} />}
               {!cover && <Btn icon={Star} label={`Use page ${i + 1} as cover`} onClick={() => run('Setting cover…', () => setNoteCover(note.id, att.id, p.id))} />}
               {i > 0 && <Btn icon={Scissors} label={`Split before page ${i + 1}`} onClick={() => window.confirm(`Split “${att.name}” into two scans before page ${i + 1}?`) && run('Splitting…', () => splitScan(note.id, att.id, i))} />}
@@ -157,9 +158,10 @@ export default function PagesEditor({ note: initial, onClose, onChanged }) {
   async function retake({ att, page }) {
     if (page) {
       if (isNative) return run('Scanning…', () => scanInto(`/api/quick/${note.id}/attachments/${att.id}/pages/${page.id}/content`, 'PUT', 'file', 1));
-      const [file] = await pickFiles({ accept: 'image/jpeg,image/png', multiple: false, capture: 'environment' });
-      if (!file) return null;
-      return run('Uploading…', async () => replaceScanPage(note.id, att.id, page.id, file, await imageThumb(file)));
+      const res = await scanWeb({ mode: 'single', pageLimit: 1, title: `Retake page` });
+      const blob = res?.pages?.[0];
+      if (!blob) return null;
+      return run('Uploading…', async () => replaceScanPage(note.id, att.id, page.id, blob, await imageThumb(blob)));
     }
     let blob;
     if (isNative) blob = await pickNativePhoto('camera', () => Promise.resolve(true)).catch(err => { setError(err.message); return null; });
@@ -170,7 +172,8 @@ export default function PagesEditor({ note: initial, onClose, onChanged }) {
 
   async function addPages(att) {
     if (isNative) return run('Scanning…', () => scanInto(`/api/quick/${note.id}/attachments/${att.id}/pages`, 'POST', 'page', 30));
-    const files = await pickFiles({ accept: 'image/jpeg,image/png', multiple: true });
+    const res = await scanWeb({ mode: 'pages', pageLimit: 30, title: 'Add pages' });
+    const files = res?.pages || [];
     if (!files.length) return null;
     return run('Adding pages…', async () => addScanPages(note.id, att.id, files, await Promise.all(files.map(f => imageThumb(f)))));
   }
@@ -231,7 +234,7 @@ export default function PagesEditor({ note: initial, onClose, onChanged }) {
                 {scan && (
                   <>
                     <div className="flex flex-wrap gap-1.5 mt-1.5 pl-8">
-                      <button type="button" className="btn-white text-xs py-1.5 px-2.5" onClick={() => addPages(att)}><Plus size={13} /> {isNative ? 'Scan more pages' : 'Add pages'}</button>
+                      <button type="button" className="btn-white text-xs py-1.5 px-2.5" onClick={() => addPages(att)}><Plus size={13} /> {isNative ? 'Scan more pages' : 'Scan pages'}</button>
                       {nextScan?.pageList?.length && (
                         <button type="button" className="btn-white text-xs py-1.5 px-2.5" onClick={() => run('Merging…', () => mergeScans(note.id, [att.id, nextScan.id]))}><Merge size={13} /> Merge with “{nextScan.name}”</button>
                       )}

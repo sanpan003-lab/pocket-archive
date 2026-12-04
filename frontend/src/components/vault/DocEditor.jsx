@@ -7,6 +7,7 @@ import { pickFiles } from '../../lib/attachments';
 import { downscaleImage, base64ToBlob, blobToBase64 } from '../../lib/vaultImage';
 import { parseOcr } from '../../lib/vaultOcr';
 import { isNative } from '../../lib/platform';
+import { scanWeb } from '../../lib/scan/scanBus';
 import { Vault } from '../../native/vault';
 import { QuickRecorder } from '../../native/quickRecorder';
 
@@ -73,6 +74,11 @@ export default function DocEditor({ doc, people, defaultPersonId, onClose, onSav
 
   async function scan(side) {
     try {
+      if (!isNative) { // web / iPhone Home Screen app: the in-page scanner; the picture is only held in memory until it is saved in the Vault
+        const res = await scanWeb({ mode: 'single', pageLimit: 1, vault: true, title: side === 'back' ? 'Scan the back' : 'Scan the front' });
+        if (res?.pages?.[0]) setSide(side, res.pages[0]);
+        return;
+      }
       const r = await QuickRecorder.scanPages({ pageLimit: 1 });
       const page = r.pages?.[0];
       if (page) setSide(side, base64ToBlob(page.base64, page.mime));
@@ -116,7 +122,7 @@ export default function DocEditor({ doc, people, defaultPersonId, onClose, onSav
               : <span className="text-xs text-navy-400">Empty</span>}
         </div>
         <div className="flex gap-1 mt-1">
-          {isNative && <button type="button" className="btn-white text-xs flex-1 min-h-[40px] justify-center" onClick={() => scan(side)} data-scan={side}><ScanLine size={13} /> Scan</button>}
+          {<button type="button" className="btn-white text-xs flex-1 min-h-[40px] justify-center" onClick={() => scan(side)} data-scan={side}><ScanLine size={13} /> Scan</button>}
           <button type="button" className="btn-white text-xs flex-1 min-h-[40px] justify-center" onClick={() => choose(side)}><ImagePlus size={13} /> {isNative ? 'Photo / PDF' : 'Choose file'}</button>
         </div>
       </div>
