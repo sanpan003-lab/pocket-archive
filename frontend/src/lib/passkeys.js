@@ -1,6 +1,7 @@
 import { startRegistration, startAuthentication, browserSupportsWebAuthn } from '@simplewebauthn/browser';
 import { isNative } from './platform';
-import { passkeyRegisterOptions, savePasskey, passkeyLoginOptions, passkeyLoginVerify } from './api';
+import { isIosUa } from './iosPrefs';
+import { passkeyRegisterOptions, savePasskey, passkeyLoginOptions, passkeyLoginVerify, vaultWebauthnOptions, vaultUnlockWebauthn, lockOptions, lockVerify } from './api';
 
 // Passkeys on the web (2.7.0): fingerprint, Windows Hello, a phone… verified by your own server (WebAuthn).
 // Not in the Android app's WebView (it uses the app lock instead).
@@ -24,11 +25,38 @@ export function passkeyError(err, fallback = 'The passkey didn’t work') {
   return err?.response?.data?.error || fallback;
 }
 
+/** iPhone / iPad (incl. an iPad that says "Mac") → the passkey is Face ID or Touch ID */
+export const isIos = (ua = navigator.userAgent, touch = navigator.maxTouchPoints) => isIosUa(ua, touch);
+/** Home-screen app on iOS (standalone) or an installed PWA elsewhere */
+export const isStandalone = () => (typeof window !== 'undefined') && (window.navigator.standalone === true || window.matchMedia?.('(display-mode: standalone)').matches === true);
+export const faceIdWord = () => (isIos() ? 'Face ID' : 'your passkey');
+
+/** Can this device verify a person (Face ID, Touch ID, Windows Hello, Android biometrics)? */
+export async function platformAuthenticatorAvailable() {
+  try { return passkeysSupported() && !!(await window.PublicKeyCredential?.isUserVerifyingPlatformAuthenticatorAvailable?.()); } catch { return false; }
+}
+
+/** Vault on the web: Face ID → the usual 5-minute unlock token (purpose 'export' = a fresh single-use proof) */
+export async function unlockVaultWithPasskey(purpose = 'open') {
+  const optionsJSON = await vaultWebauthnOptions();
+  const response = await startAuthentication({ optionsJSON });
+  return vaultUnlockWebauthn(response, purpose);
+}
+
+/** Web app lock: true when Face ID / Touch ID verified this person */
+export async function verifyAppLockWithPasskey() {
+  const optionsJSON = await lockOptions();
+  const response = await startAuthentication({ optionsJSON });
+  return (await lockVerify(response)).ok === true;
+}
+
 /** Settings → Security → "Add a passkey" */
 export async function addPasskey(name) {
   const optionsJSON = await passkeyRegisterOptions();
   const response = await startRegistration({ optionsJSON });
-  return savePasskey(response, name);
+  const saved = await savePasskey(response, name);
+  try { localStorage.setItem('pa_faceid_done', '1'); } catch { /* ignore */ } // this device has its passkey (FaceIdOffer)
+  return saved;
 }
 
 /** Sign-in page → "Sign in with a passkey" → { user, mustChangePassword } (a session cookie is set) */

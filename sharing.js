@@ -133,10 +133,12 @@ function createSharing({ users, contexts, getConfig }) {
     for (const id of new Set(userIds)) for (const res of streams.get(id) || []) { try { res.write(data); } catch { /* closed */ } }
   }
   /** Called by every per-user store after a note is saved */
+  let pushHook = null; // webpush.noteChanged (2.15.0): set by server.js
   function noteWritten(ownerId, note) {
     const audience = audienceOf(ownerId, note);
     const last = (note.activity || []).at(-1);
     const recent = last && Date.now() - Date.parse(last.at) < 10_000 ? last : null;
+    if (pushHook && audience.length) { try { pushHook({ ownerId, audience, note, recent }); } catch { /* push is best effort */ } }
     publish([ownerId, ...audience], {
       type: 'note', id: note.id, ownerId, at: note.updatedAt, title: note.title,
       by: recent?.by || null, byName: recent?.byName || null, action: recent?.action || null, text: recent?.text || null,
@@ -322,7 +324,7 @@ function createSharing({ users, contexts, getConfig }) {
     return family && isShared(ownerId, note) ? family : fallback;
   }
 
-  return { route, register, foreignFor, noteWritten, isShared, calendarIdFor, publish, sharedNotes, sharedProjects, SHARES_PATH };
+  return { route, register, foreignFor, noteWritten, setPushHook: fn => { pushHook = fn; }, isShared, calendarIdFor, publish, sharedNotes, sharedProjects, SHARES_PATH };
 }
 
 module.exports = { createSharing };

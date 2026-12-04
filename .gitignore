@@ -65,5 +65,12 @@ _vault/
 **/_vault/
 vault.json.enc
 **/vault.json.enc
+
+# ── iPhone support (2.15.0): Web Push keys + subscriptions, Shortcut capture keys (hashed) — NEVER commit ──
+vapid.json
+push-subs.json
+push-sent.json
+shortcut-keys.json
+**/vapid.json
 audit.enc
 *.key

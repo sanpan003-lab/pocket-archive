@@ -248,6 +248,17 @@ inside the Android app (`android/`). The backend lives in
 - Tests: `node --test vault.test.js` (backend folder), `node --test frontend/src/lib/vault.test.mjs`, device checklist in docs/vault.md.
   A Vault release needs the device test on the real phone (debug build + TEST server with a fake archive, FAKE documents only).
 
+## iPhone / web app (2.15.0) — docs/iphone.md
+
+- Face ID = WebAuthn passkeys with user verification REQUIRED (`passkeys.js` `unlockOptions/verifyUnlock`): Vault on the web (`/api/vault/unlock/webauthn*`,
+  same 5-min token), web app lock (`/api/auth/lock/*`, `components/ios/WebAppLock`), the post-login offer (`FaceIdOffer`). Password + 2FA stays the fallback.
+- Web Push (`webpush.js`, VAPID keys in the config dir, never committed) and the Siri/Apple Shortcut capture key (`shortcut.js`, hash only, shown once): neither may
+  import the Vault or send Vault details (`ios.test.js` checks). Settings → iPhone = `components/ios/IphoneSettings.jsx` (category `iphone`, web only).
+- Web offline: `public/sw.js` (bump the cache name when the shell changes) + `lib/webCache.js` (IndexedDB read copy; `webCachePolicy.js` decides what may be kept — never
+  the Vault, auth, push, shortcut, admin or media). Web-only: `isNative` returns early, so the Android app is untouched.
+- Tests: `node --test ios.test.js` (backend), `node --test src/lib/ios.test.mjs`; browser runs with Playwright WebKit (iPhone 15) and Edge + a virtual authenticator.
+  Passkeys can't be tested in WebKit Playwright; localhost (not 127.0.0.1) is the WebAuthn origin.
+
 ## Every release (rule)
 
 1. Bump the version and add an entry at the top of `pocket-archive-monorepo\CHANGELOG.md` (the single

@@ -25,6 +25,7 @@ import SharingSettings from '../components/SharingSettings';
 import UsersAdmin from '../components/UsersAdmin';
 import SettingsSearch from '../components/SettingsSearch';
 import OfflineSettings from '../components/offline/OfflineSettings';
+import IphoneSettings from '../components/ios/IphoneSettings';
 import { ServerStatus, SyncInstructions } from '../components/settings/ServerSettings';
 import { LayoutOnDevice, WelcomeTour, Advanced } from '../components/settings/SmallSettings';
 
@@ -46,6 +47,7 @@ function CategoryContent({ id, lite, archive, isAdmin }) {
     case 'documents': return <DocumentSettings />;
     case 'sharing': return <><SharingSettings /><NotificationSettings /></>;
     case 'offline': return <OfflineSettings />;
+    case 'iphone': return <IphoneSettings />;
     case 'appearance': return <>{isAdmin && <LayoutOnDevice />}<AppearanceSettings part="app" /></>;
     case 'watch': return <RecordingSettings part="watch" />;
     case 'admin': return <><VaultKeyAlert />{!lite && <UsersAdmin />}{archive && <ServerStatus />}{archive && <Advanced><SyncInstructions /></Advanced>}</>;

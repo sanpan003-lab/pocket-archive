@@ -5,6 +5,17 @@ truth: the app shows it in Settings → About → "What's new" (copied into
 `frontend/src/generated/changelog.md` by `npm run changelog`, which also runs
 before every build). Every release bumps the version and adds an entry here.
 
+## 2.15.0 — Dec 3, 2026
+
+### iPhone support (Safari / Home Screen app)
+- **Vault on the web, for everyone** (Lite too): it is in the menu, opens with your password, or with **Face ID** once you set it up. (If the Home Screen app on an iPhone still shows the old menu, close it completely from the app switcher and open it again — it updates itself on the next launch.)
+- **Face ID / Touch ID** (passkeys): after you sign in with your password on an iPhone you are offered “Use Face ID next time”. It then signs you in, opens the Vault (the usual 5-minute unlock) and can **lock the app** when you reopen it (Settings → iPhone). Your password and 2-step code still work as the backup
+- **Notifications on iPhone** (free, no extra account): Settings → iPhone → *Turn on notifications* (Home Screen app, iOS 16.4+). Reminders arrive when they are due and you hear about changes to lists shared with you. Nothing from the Vault is ever in a notification
+- **“Hey Siri, Add to Pocket”**: Settings → iPhone has a step-by-step guide to build an Apple Shortcut (dictate → saved as a normal quick note) and makes your capture key. The key can only add notes — it cannot read anything or open the Vault — and is shown once
+- **Works without a connection**: the app opens with no signal and shows your last-synced notes, read-only, with an “Offline — showing your notes as of …” note
+- iPhone polish: proper Home Screen icon, full-screen display, content kept clear of the notch and home bar, no zoom when you tap a field, voice notes recorded in Safari (m4a) are accepted, photos from the camera or library upload
+- Passkeys now always require Face ID / fingerprint (user verification), on every device
+
 ## 2.14.0 — Dec 3, 2026
 
 ### Vault: passports, IDs and cards, locked behind your fingerprint

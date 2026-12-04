@@ -1308,6 +1308,7 @@ function createQuickCapture(deps) {
     newId, blankNote: (...a) => blankNote(...a),
   });
 
+  let captureTypedRef = null; // set when register() runs (see captureTyped)
   // Smart append engine (needs the helpers above; created lazily so all are defined)
   let appender = null;
   // Your notes + the lists shared with you that you can edit (writes go to the owner's copy)
@@ -1658,22 +1659,28 @@ function createQuickCapture(deps) {
     // POST /api/quick/text — { title?, body?, items?[], aiOrganize = true, clientId?, color? }
     // A typed note (body) or checklist (items) through the same pipeline as voice.
     app.post('/api/quick/text', async (req, res) => {
-      const b = req.body || {};
+      const r = await captureTyped(req.body || {}, req);
+      res.status(r.status).json(r.body);
+    });
+
+    // The typed-note pipeline, also used by the Apple Shortcut endpoint (shortcut.js). → { status, body }
+    async function captureTyped(b, req) {
       const body  = cleanText(b.body, 20000);
       const parsed = parseTypedItems(b.items, { hasTitle: !!cleanText(b.title, 120) });
       const title = cleanText(b.title, 120) || parsed.title.slice(0, 120);
       const items = parsed.items.map(i => i.text);
-      if (!title && !body && !items.length) return res.status(400).json({ error: 'Write something first' });
-      rememberOrigin(req);
+      if (!title && !body && !items.length) return { status: 400, body: { error: 'Write something first' } };
+      if (req) rememberOrigin(req);
       const clientId = typeof b.clientId === 'string' ? b.clientId.slice(0, 64) : null;
       if (clientId) {
         const existing = store.list().find(n => n.clientId === clientId);
-        if (existing) return res.json(captureResponse(existing));
+        if (existing) return { status: 200, body: captureResponse(existing) };
       }
       const now = referenceTime(b.capturedAt);
       const note = blankNote(newId(), now, {
         clientId,
-        source: items.length ? 'list' : 'text',
+        source: b.source === 'shortcut' ? 'text' : (items.length ? 'list' : 'text'),
+        via: b.source === 'shortcut' ? 'shortcut' : undefined,
         typed: { title, body, items, done: parsed.items.filter(i => i.done).map(i => i.text) },
         aiOrganize: wantsAi(b.aiOrganize),
         color: pickColor(b.color),
@@ -1682,13 +1689,14 @@ function createQuickCapture(deps) {
       try {
         if (note.aiOrganize) await runTextPipeline(note, now);
         else { saveAsTyped(note); note.summaryStatus = 'none'; finalize(note); }
-        res.json(captureResponse(note));
         if (note.summaryStatus === 'pending') queueSummary(note.id);
+        return { status: 200, body: captureResponse(note) };
       } catch (err) {
         console.error('/quick/text error:', err);
-        res.status(500).json({ error: err.message });
+        return { status: 500, body: { error: err.message } };
       }
-    });
+    }
+    captureTypedRef = captureTyped;
 
     // POST /api/quick/media — multipart: file (image ≤ 20 MB), kind 'image'|'drawing', caption?, title?, aiOrganize?, clientId?
     app.post('/api/quick/media', (req, res, next) => {
@@ -2625,7 +2633,8 @@ function createQuickCapture(deps) {
     return note;
   }
 
-  return { register, start, unlinkRecording, relinkRecording, countActive, projects, store, saveFromShare, logActivity, applyOps };
+  return { register, start, unlinkRecording, relinkRecording, countActive, projects, store, saveFromShare, logActivity, applyOps,
+    captureTyped: (...a) => (captureTypedRef ? captureTypedRef(...a) : Promise.resolve({ status: 503, body: { error: 'Not ready' } })) };
 }
 
 module.exports = {

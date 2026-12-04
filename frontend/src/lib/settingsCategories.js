@@ -1,7 +1,7 @@
 // Settings categories (2.11.0): the top level of Settings, like a phone's settings menu. Each setting section (the DOM
 // ids of the settings components, also used by search and by "/settings#…" links) belongs to one category.
 import {
-  ShieldCheck, Mic, StickyNote, MapPin, FileText, Users, HardDriveDownload, Palette, Watch, Server, Info,
+  ShieldCheck, Mic, StickyNote, MapPin, FileText, Users, HardDriveDownload, Palette, Watch, Server, Info, Smartphone,
 } from 'lucide-react';
 
 export const CATEGORIES = [
@@ -11,6 +11,7 @@ export const CATEGORIES = [
   { id: 'places',     name: 'Places & reminders',      icon: MapPin },
   { id: 'documents',  name: 'Documents',               icon: FileText },
   { id: 'sharing',    name: 'Sharing & notifications', icon: Users },
+  { id: 'iphone',     name: 'iPhone',                  icon: Smartphone },
   { id: 'offline',    name: 'Offline & storage',       icon: HardDriveDownload },
   { id: 'appearance', name: 'Appearance & app icon',   icon: Palette },
   { id: 'watch',      name: 'Watch',                   icon: Watch },
@@ -28,6 +29,7 @@ export const SECTION_CATEGORY = {
   documents: 'documents',
   sharing: 'sharing', notifications: 'sharing',
   offline: 'offline',
+  'iphone-install': 'iphone', 'iphone-notifications': 'iphone', 'iphone-faceid': 'iphone', 'iphone-shortcut': 'iphone',
   appearance: 'appearance', layout: 'appearance',
   watch: 'watch',
   users: 'admin', 'app-updates': 'admin', backend: 'admin', archive: 'admin', sync: 'admin',
@@ -44,6 +46,7 @@ export function visibleCategories(ctx) {
     if (c.id === 'recording') return ctx.isNative;
     if (c.id === 'watch') return ctx.isNative && ctx.watch;
     if (c.id === 'offline') return ctx.offline;
+    if (c.id === 'iphone') return !ctx.isNative; // the web / home-screen app (the Android app has its own)
     if (c.id === 'admin') return ctx.isAdmin && (!ctx.lite || ctx.archive);
     return true;
   });

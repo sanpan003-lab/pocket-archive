@@ -49,6 +49,12 @@ const ENTRIES = [
   E('appearance', 'Haptics', 'Short vibrations on long-press and the create menu', 'vibrate vibration buzz'),
   E('appearance', 'Reset to defaults', 'Undo all appearance changes', 'reset default'),
 
+  // iPhone / web app (2.15.0)
+  E('iphone-install', 'Add to Home Screen', 'Use Pocket Archive as an app on iPhone', 'iphone ios safari install home screen pwa app', { web: true }),
+  E('iphone-notifications', 'Turn on notifications', 'Reminders and shared-list updates on iPhone / the web app', 'iphone push notifications alerts reminders ios', { web: true, boost: 3 }),
+  E('iphone-faceid', 'Face ID', 'Sign in, open the Vault and lock the app with Face ID or Touch ID', 'iphone face id touch id passkey biometric lock vault', { web: true, boost: 3 }),
+  E('iphone-shortcut', '“Add to Pocket” with Siri', 'An Apple Shortcut that saves what you dictate as a note', 'iphone siri shortcut dictate voice capture apple action button', { web: true, boost: 3 }),
+
   // Offline & storage (the phone app, 2.9.0)
   E('offline', 'Offline & storage', 'An encrypted copy so everything works without a connection', 'offline airplane no signal storage space download sync cache', { offline: true }),
   E('offline', 'What to keep on this phone', 'Everything, text + thumbnails, text only, or pinned + last 30 days', 'keep offline mode download everything text thumbnails', { offline: true }),
