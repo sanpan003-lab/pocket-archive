@@ -3,7 +3,7 @@ import { createPortal } from 'react-dom';
 import { Paperclip, X, Images, Camera, ScanLine, FolderOpen, ScanText, Loader2, AlertTriangle } from 'lucide-react';
 import { isNative } from '../../lib/platform';
 import { pickNativePhoto } from '../../native/camera';
-import { attachToNote, pickFiles, scanPagesInto, readPref, setReadPref, MAX_BYTES } from '../../lib/attachments';
+import { attachToNote, pickFiles, scanPagesInto, scanWebInto, readPref, setReadPref, MAX_BYTES } from '../../lib/attachments';
 import { NOTE_UPDATED } from '../../lib/opsQueue';
 
 const touchDevice = typeof window !== 'undefined' && ('ontouchstart' in window || navigator.maxTouchPoints > 0);
@@ -61,7 +61,7 @@ export default function AttachSheet({ note, onClose, onChanged }) {
       if (kind === 'scan') {
         // The app's scanner uploads the page images itself (a scan with pages you can edit, not a flat PDF)
         setMessage('Opening the scanner…');
-        const saved = await scanPagesInto(note.id);
+        const saved = isNative ? await scanPagesInto(note.id) : await scanWebInto(note.id, { read });
         setMessage('');
         if (saved?.id) { onChanged?.(saved); window.dispatchEvent(new CustomEvent(NOTE_UPDATED, { detail: saved })); onClose(); }
         return null;
@@ -79,7 +79,7 @@ export default function AttachSheet({ note, onClose, onChanged }) {
   const options = [
     { key: 'photos', icon: Images, label: 'Photo library', hint: 'One or more photos' },
     (isNative || touchDevice) && { key: 'camera', icon: Camera, label: 'Camera', hint: 'Take a photo' },
-    isNative && { key: 'scan', icon: ScanLine, label: 'Scan document', hint: 'Auto-crop, several pages → PDF' },
+    { key: 'scan', icon: ScanLine, label: 'Scan document', hint: 'Auto-crop, several pages → PDF' },
     { key: 'files', icon: FolderOpen, label: 'Files', hint: 'PDF, Word, Excel, audio, any file' },
   ].filter(Boolean);
 

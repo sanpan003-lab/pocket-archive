@@ -3,7 +3,8 @@ import {
 } from 'lucide-react';
 import { isNative, API_BASE } from './platform';
 import { QuickRecorder } from '../native/quickRecorder';
-import { uploadNoteAttachment, attachmentFileUrl } from './api';
+import { uploadNoteAttachment, attachmentFileUrl, uploadNoteScanPages } from './api';
+import { scanWeb } from './scan/scanBus';
 import { NOTE_UPDATED } from './opsQueue';
 
 // Attachments on notes: picking (photo library, camera, document scan, files), thumbnails,
@@ -92,6 +93,40 @@ export async function scanPagesInto(noteId) {
     if (cancelled(err)) return null;
     throw err;
   }
+}
+
+/**
+ * Web / home-screen app (2.15.1): the in-page scanner (camera + auto-crop) → its pages on this note.
+ * One page → a picture (JPG); several → one scan with editable pages (the server makes the PDF). Returns the note, or null when cancelled.
+ */
+export async function scanWebInto(noteId, { read = false } = {}) {
+  const res = await scanWeb({ mode: 'pages', pageLimit: 30, title: 'Scan to this note' });
+  if (!res?.pages?.length) return null;
+  const thumbs = await Promise.all(res.pages.map(b => imageThumb(b)));
+  if (res.pages.length === 1) {
+    const file = new File([res.pages[0]], 'Scan.jpg', { type: 'image/jpeg' });
+    const { note, errors } = await attachToNote(noteId, [{ file, thumb: thumbs[0], source: 'scan' }], { read });
+    if (errors.length) throw new Error(errors[0].error);
+    return note;
+  }
+  return uploadNoteScanPages(noteId, res.pages, thumbs);
+}
+
+/** Web scanner → FormData for POST /api/quick/document (a new note read as a document: receipts, forms, cards…). null when cancelled. */
+export async function scanWebNewDocument() {
+  const res = await scanWeb({ mode: 'pages', pageLimit: 30, title: 'Scan a document' });
+  if (!res?.pages?.length) return null;
+  const fd = new FormData();
+  fd.append('kind', 'scan');
+  fd.append('clientId', window.crypto?.randomUUID ? window.crypto.randomUUID() : `c_${Date.now()}`);
+  const thumbs = await Promise.all(res.pages.map(b => imageThumb(b)));
+  if (res.pages.length === 1) {
+    if (thumbs[0]) fd.append('thumb', thumbs[0], 'thumb.jpg');
+    fd.append('file', res.pages[0], 'Scan.jpg');
+  } else {
+    res.pages.forEach((b, i) => { fd.append('page', b, `page${i + 1}.jpg`); if (thumbs[i]) fd.append('pthumb', thumbs[i], `thumb${i + 1}.jpg`); });
+  }
+  return fd;
 }
 
 /** App only: camera or scanner → a NEW note (uploaded by the app's queue, so it also works offline).

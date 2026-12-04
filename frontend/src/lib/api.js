@@ -208,6 +208,14 @@ export const mergeScans = (noteId, ids) => http.post(`/quick/${noteId}/attachmen
 export const splitScan = (noteId, aid, at) => http.post(`/quick/${noteId}/attachments/${aid}/split`, { at }).then(r => r.data);
 export const setNoteCover = (noteId, attachmentId, pageId) => http.put(`/quick/${noteId}/cover`, { attachmentId, pageId }).then(r => r.data);
 export const adoptNoteMedia = noteId => http.post(`/quick/${noteId}/attachments/adopt-media`).then(r => r.data);
+/** Web scanner (2.15.1): several straightened pages → ONE scan (the server builds the PDF and keeps the pages editable), like the Android scanner */
+export function uploadNoteScanPages(noteId, pages, thumbs = [], onProgress) {
+  const fd = new FormData();
+  fd.append('name', 'Scan');
+  fd.append('source', 'scan');
+  pages.forEach((p, i) => { fd.append('page', p, `page${i + 1}.jpg`); if (thumbs[i]) fd.append('pthumb', thumbs[i], `thumb${i + 1}.jpg`); });
+  return http.post(`/quick/${noteId}/attachments`, fd, { timeout: 0, onUploadProgress: e => onProgress?.(e.total ? Math.round((e.loaded * 100) / e.total) : 0) }).then(r => r.data);
+}
 export function addScanPages(noteId, aid, pages, thumbs = []) {
   const fd = new FormData();
   pages.forEach((p, i) => { fd.append('page', p, `page${i + 1}.jpg`); if (thumbs[i]) fd.append('pthumb', thumbs[i], `thumb${i + 1}.jpg`); });

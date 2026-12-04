@@ -6,7 +6,7 @@ import { useFabHidden, notifyQuickChanged } from '../../lib/uiBus';
 import { canRunActions, confirmWithAction, undoPhoneAction } from '../../lib/phoneActions';
 import { decideQuickNote, undoQuickNote, createDocumentNote } from '../../lib/api';
 import { isNative } from '../../lib/platform';
-import { captureDocumentNote, pickFiles, imageThumb } from '../../lib/attachments';
+import { captureDocumentNote, pickFiles, imageThumb, scanWebNewDocument } from '../../lib/attachments';
 import QuickToast from '../quick/QuickToast';
 import { confirmationFor } from '../quick/quickMeta';
 import NoteComposer from './NoteComposer';
@@ -20,8 +20,8 @@ const OPTIONS = [
   { key: 'list',    label: 'List',    icon: ListChecks },
   { key: 'image',   label: 'Image',   icon: ImageIcon },
   { key: 'camera',  label: 'Camera',  icon: Camera },
-  // The ML Kit document scanner is in the Android app only
-  ...(isNative ? [{ key: 'scan', label: 'Scan document', icon: ScanLine }] : []),
+  // Android: ML Kit scanner. Web / iPhone Home Screen app: the in-page scanner (2.15.1)
+  { key: 'scan', label: 'Scan document', icon: ScanLine },
   { key: 'drawing', label: 'Drawing', icon: Brush },
 ];
 
@@ -72,6 +72,11 @@ export default function CreateMenu() {
       let result;
       if (isNative) {
         result = await captureDocumentNote(kind);   // the app's queue uploads it (works offline too)
+      } else if (kind === 'scan') {
+        const fd = await scanWebNewDocument();
+        if (!fd) return;
+        setToast({ id: Date.now(), icon: '📤', text: 'Uploading the scan…', tone: 'queued', duration: 120000 });
+        result = await createDocumentNote(fd, pr => { if (pr >= 100) setToast({ id: Date.now(), icon: '🔎', text: 'Reading the document…', tone: 'queued', duration: 120000 }); });
       } else {
         const [file] = await pickFiles({ accept: 'image/*', multiple: false, capture: 'environment' });
         if (!file) return;
