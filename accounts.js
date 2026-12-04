@@ -438,7 +438,7 @@ function createAccounts({ archivePath, contexts }) {
     };
   }
 
-  return { requireAuth, requireAdmin, registerPublic, registerPrivate, MEDIA_PATH_RE };
+  return { requireAuth, requireAdmin, registerPublic, registerPrivate, MEDIA_PATH_RE, passkeys };
 }
 
 module.exports = { createAccounts, MEDIA_PATH_RE };

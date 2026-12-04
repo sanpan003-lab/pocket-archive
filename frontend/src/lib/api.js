@@ -4,12 +4,15 @@ import { getDeviceToken, getMediaToken } from '../native/nativeSession';
 import { installOfflineAdapter } from './offline/adapter';
 import { responseSeen } from './reminderAlarms';
 import { vaultToken } from './vaultSession';
+import { installWebCache } from './webCache';
 
 // Web: same-origin "/api" + session cookie (unchanged).
 // Android app: server URL from .env.android + "Authorization: Bearer <device token>".
 const http = axios.create({ baseURL: API_BASE, withCredentials: true });
 // Android app (2.9.0): without a connection the offline copy answers and changes wait in the queue
 installOfflineAdapter(http);
+// Web / home-screen app (2.15.0): with no connection, the last-synced notes show read-only
+installWebCache(http);
 
 if (isNative) {
   http.interceptors.request.use(config => {
@@ -73,6 +76,18 @@ export const savePasskey        = (response, name) => http.post('/auth/passkeys'
 export const getPasskeys        = () => http.get('/auth/passkeys').then(r => r.data);
 export const renamePasskey      = (id, name) => http.patch(`/auth/passkeys/${encodeURIComponent(id)}`, { name }).then(r => r.data);
 export const deletePasskey      = id => http.delete(`/auth/passkeys/${encodeURIComponent(id)}`).then(r => r.data);
+export const vaultWebauthnOptions = () => http.post('/vault/unlock/webauthn/options', {}).then(r => r.data);
+export const vaultUnlockWebauthn  = (response, purpose) => http.post('/vault/unlock/webauthn', { response, purpose }).then(r => r.data);
+export const lockOptions        = () => http.post('/auth/lock/options', {}).then(r => r.data);
+export const lockVerify         = response => http.post('/auth/lock/verify', { response }).then(r => r.data);
+// iPhone (2.15.0): Web Push + the Siri / Apple Shortcut capture key
+export const getPushInfo        = () => http.get('/push').then(r => r.data);
+export const subscribePush      = subscription => http.post('/push/subscribe', { subscription }).then(r => r.data);
+export const unsubscribePush    = endpoint => http.post('/push/unsubscribe', { endpoint }).then(r => r.data);
+export const testPush           = () => http.post('/push/test', {}).then(r => r.data);
+export const getShortcutInfo    = () => http.get('/shortcut').then(r => r.data);
+export const makeShortcutKey    = () => http.post('/shortcut/key', {}).then(r => r.data);
+export const removeShortcutKey  = () => http.delete('/shortcut/key').then(r => r.data);
 export const passkeyLoginOptions = () => http.post('/auth/passkey/options').then(r => r.data);
 export const passkeyLoginVerify = (response, installed) => http.post('/auth/passkey/verify', { response, installed }).then(r => r.data);
 export const getCalendarSetup   = () => http.get('/calendar/setup').then(r => r.data);

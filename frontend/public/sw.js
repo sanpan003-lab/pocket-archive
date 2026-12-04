@@ -2,7 +2,7 @@
 // shell (including /quick) open with no signal. API calls are never cached —
 // offline captures are handled by the IndexedDB queue in the app.
 
-const CACHE = 'pocket-archive-shell-v1';
+const CACHE = 'pocket-archive-shell-v2';
 
 self.addEventListener('install', event => {
   event.waitUntil(
@@ -19,6 +19,32 @@ self.addEventListener('activate', event => {
       .then(keys => Promise.all(keys.filter(k => k !== CACHE).map(k => caches.delete(k))))
       .then(() => self.clients.claim()),
   );
+});
+
+// Web Push (2.15.0): a reminder or a shared-list update. The payload is short text made by the server; never the Vault.
+self.addEventListener('push', event => {
+  let data = {};
+  try { data = event.data ? event.data.json() : {}; } catch { data = { title: 'Pocket Archive', body: event.data ? event.data.text() : '' }; }
+  const title = String(data.title || 'Pocket Archive').slice(0, 80);
+  event.waitUntil(self.registration.showNotification(title, {
+    body: String(data.body || '').slice(0, 160),
+    tag: data.tag || undefined,
+    icon: '/icons/icon-192.png',
+    badge: '/icons/icon-192.png',
+    data: { url: typeof data.url === 'string' && data.url.startsWith('/') && !data.url.startsWith('/vault') ? data.url : '/' },
+  }));
+});
+
+self.addEventListener('notificationclick', event => {
+  event.notification.close();
+  const url = (event.notification.data && event.notification.data.url) || '/';
+  event.waitUntil((async () => {
+    const wins = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+    for (const w of wins) {
+      if ('focus' in w) { try { await w.navigate(url); } catch { /* same page */ } return w.focus(); }
+    }
+    return self.clients.openWindow(url);
+  })());
 });
 
 self.addEventListener('fetch', event => {

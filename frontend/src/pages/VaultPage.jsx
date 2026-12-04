@@ -19,6 +19,7 @@ import {
 import { saveSnapshot, loadSnapshot, cacheFile, hasCachedFile, isOfflineError } from '../lib/vaultOffline';
 import { syncVaultReminders } from '../lib/vaultRemindersNative';
 import { blobToBase64 } from '../lib/vaultImage';
+import { unlockVaultWithPasskey, passkeyError, faceIdWord } from '../lib/passkeys';
 
 const AUTO_LOCK_MS = 60_000;
 const EMPTY = { people: [], docs: [], shared: [] };
@@ -39,6 +40,7 @@ export default function VaultPage() {
   const [sharing, setSharing] = useState(null);
   const [toast, setToast] = useState(null);
   const [askPassword, setAskPassword] = useState(null); // web: re-enter the password for an export
+  const [hasPasskey, setHasPasskey] = useState(false);   // web: this account has a passkey on this device (Face ID)
   const [hasOfflineCopy, setHasOfflineCopy] = useState(false);
   const alive = useRef(true);
 
@@ -164,6 +166,18 @@ export default function VaultPage() {
     } catch (err) { setPhase('locked'); setError(apiError(err)); return null; }
   }, [unlockNative]);
 
+  // Web: Face ID / Touch ID / Windows Hello (a passkey with user verification) → the same unlock token
+  const unlockPasskey = useCallback(async () => {
+    setError(''); setPhase('busy');
+    try { await opened(await unlockVaultWithPasskey('open')); }
+    catch (err) {
+      setPhase('locked');
+      const msg = passkeyError(err, '');
+      if (msg === null) return; // cancelled
+      setError(msg || apiError(err) || 'Face ID didn’t work — use your password');
+    }
+  }, [opened]);
+
   const unlockPassword = useCallback(async (password, code) => {
     setError(''); setPhase('busy');
     try {
@@ -186,7 +200,7 @@ export default function VaultPage() {
       const t = setTimeout(unlockNative, 0); // the prompt, every time the Vault opens
       return () => clearTimeout(t);
     }
-    vaultStatus().then(s => setTwoFactor(!!s.twoFactor)).catch(() => {});
+    vaultStatus().then(s => { setTwoFactor(!!s.twoFactor); setHasPasskey(!!s.passkey); }).catch(() => {});
     return undefined;
   }, [unlockNative]);
 
@@ -222,7 +236,11 @@ export default function VaultPage() {
         const { signature } = await Vault.signChallenge({ nonce, title: 'Export this document' }); // a fresh prompt
         proof = await vaultUnlockBiometric(nonce, signature, 'export');
       } else {
-        proof = await new Promise((resolve, reject) => setAskPassword({ resolve, reject }));
+        if (hasPasskey) {
+          try { proof = await unlockVaultWithPasskey('export'); } // a fresh Face ID check
+          catch (err) { if (passkeyError(err, '') === null) return; /* cancelled */ }
+        }
+        if (!proof) proof = await new Promise((resolve, reject) => setAskPassword({ resolve, reject }));
       }
       const pdf = await vaultExportPdf(doc.id, proof.token);
       const name = `${(doc.title || 'document').replace(/[^A-Za-z0-9 -]/g, '').slice(0, 40) || 'document'}.pdf`;
@@ -243,7 +261,8 @@ export default function VaultPage() {
 
       {phase !== 'open' ? (
         <VaultLock native={isNative} needsEnroll={needsEnroll} twoFactor={twoFactor} busy={phase === 'busy'} error={error} offlineCopy={hasOfflineCopy}
-          onUnlockNative={unlockNative} onEnroll={enroll} onPassword={unlockPassword} />
+          passkey={hasPasskey} faceWord={faceIdWord()}
+          onUnlockNative={unlockNative} onEnroll={enroll} onPassword={unlockPassword} onPasskey={unlockPasskey} />
       ) : (
         <>
           <div className="flex items-center gap-2 mb-3">

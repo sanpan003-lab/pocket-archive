@@ -24,6 +24,8 @@ import NativeBridge from './native/NativeBridge';
 import PermissionGate from './native/PermissionGate';
 import SetPasswordScreen from './components/SetPasswordScreen';
 import Welcome from './components/Welcome';
+import FaceIdOffer from './components/ios/FaceIdOffer';
+import WebAppLock from './components/ios/WebAppLock';
 import { useLayout } from './lib/layout';
 
 // ── Full-screen spinner (shown while checking session cookie) ─────────────────
@@ -45,7 +47,7 @@ function ProtectedRoute({ children }) {
   if (!isAuthenticated)  return <Navigate to="/login" replace state={{ from: location }} />;
   // Temporary password (e.g. the app was reopened mid sign-in): set your own first
   if (user?.mustChangePassword) return <SetPasswordScreen />;
-  return <>{children}<Welcome /></>;
+  return <>{children}<Welcome /><FaceIdOffer /><WebAppLock /></>;
 }
 
 /** The Hey Pocket archive pages: the admin only (Full layout). Others go home. */

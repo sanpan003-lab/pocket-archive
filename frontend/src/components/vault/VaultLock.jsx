@@ -5,7 +5,7 @@ import { Lock, Fingerprint, Loader2, ShieldCheck, WifiOff } from 'lucide-react';
  * The locked Vault. Phone: fingerprint / PIN prompt (and a one-time "set up on this phone" with the account password).
  * Web: the account password again (+ the 2-step code when it's on).
  */
-export default function VaultLock({ native, needsEnroll, twoFactor, busy, error, offlineCopy, onUnlockNative, onEnroll, onPassword }) {
+export default function VaultLock({ native, needsEnroll, twoFactor, busy, error, offlineCopy, passkey, faceWord = 'Face ID', onUnlockNative, onEnroll, onPassword, onPasskey }) {
   const [password, setPassword] = useState('');
   const [code, setCode] = useState('');
   const [askCode, setAskCode] = useState(false);
@@ -26,7 +26,7 @@ export default function VaultLock({ native, needsEnroll, twoFactor, busy, error,
       <p className="text-sm text-navy-600 dark:text-white/60 mt-1 mb-4">
         {native
           ? (needsEnroll ? 'Set up the Vault on this phone: enter your account password once, then your fingerprint opens it.' : 'Passports, IDs and cards — opened with your fingerprint every time.')
-          : 'Enter your password to open the Vault. It locks again after 5 minutes.'}
+          : (passkey ? `Use ${faceWord} to open the Vault, or your password. It locks again after 5 minutes.` : 'Enter your password to open the Vault. It locks again after 5 minutes.')}
       </p>
 
       {native && needsEnroll && (
@@ -43,6 +43,11 @@ export default function VaultLock({ native, needsEnroll, twoFactor, busy, error,
         </button>
       )}
 
+      {!native && passkey && (
+        <button type="button" className="btn-white w-full justify-center py-3 mb-3" disabled={busy} onClick={onPasskey} data-unlock-passkey="">
+          {busy ? <Loader2 size={16} className="animate-spin" /> : <Fingerprint size={18} />} Unlock with {faceWord}
+        </button>
+      )}
       {!native && (
         <form onSubmit={e => submit(e, onPassword)} className="space-y-2 text-left">
           <input type="password" className={field} placeholder="Password" autoComplete="current-password" value={password} onChange={e => setPassword(e.target.value)} aria-label="Password" />

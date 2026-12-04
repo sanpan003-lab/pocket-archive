@@ -14,6 +14,7 @@ import { startLiveEvents } from '../lib/liveEvents';
 import { useLayout } from '../lib/layout';
 import LiveToast from './LiveToast';
 import UpdateBanner from './UpdateBanner';
+import WebOfflineBanner from './ios/WebOfflineBanner';
 import SearchOverlay from './search/SearchOverlay';
 import OfflineChip from './offline/OfflineChip';
 import { openSearch } from '../lib/uiBus';
@@ -67,7 +68,7 @@ export default function AppLayout() {
         style={{ marginLeft: isMobile ? 0 : (sidebarOpen ? 224 : 64) }}
       >
         {/* Mobile top bar — hidden on desktop */}
-        <div className="md:hidden sticky top-0 z-30 h-14 flex items-center justify-between px-4 backdrop-blur-md bg-white/70 dark:bg-black/70 border-b border-white/20 dark:border-white/10">
+        <div className="pa-safe-top md:hidden sticky top-0 z-30 h-14 flex items-center justify-between px-4 backdrop-blur-md bg-white/70 dark:bg-black/70 border-b border-white/20 dark:border-white/10">
           <button
             className="w-11 h-11 flex items-center justify-center text-navy-700 dark:text-white/80 rounded-xl"
             onClick={() => setMobileMenuOpen(true)}
@@ -113,6 +114,7 @@ export default function AppLayout() {
         </div>
 
         <UpdateBanner />
+        <WebOfflineBanner />
         <Outlet />
         <CreateMenu />
         <WhatsNewSheet />

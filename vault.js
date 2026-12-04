@@ -44,7 +44,7 @@ function writeJsonAtomic(file, data, mode = 0o600) {
   fs.renameSync(tmp, file);
 }
 
-function createVault({ archivePath, configDir, users, publish = () => {}, logger = console, now = () => Date.now() }) {
+function createVault({ archivePath, configDir, users, passkeys = null, publish = () => {}, logger = console, now = () => Date.now() }) {
   const usersDir = path.join(archivePath, 'users');
   const devicesFile = path.join(configDir, 'vault-devices.json');
   const sharesFile = path.join(configDir, 'vault-shares.json');
@@ -235,7 +235,7 @@ function createVault({ archivePath, configDir, users, publish = () => {}, logger
     app.get('/api/vault/status', base, (req, res) => {
       const enrolled = !!(req.device && readDevices()[req.device.id]?.userId === req.user.id);
       const t = tokenFor(req, 'x-vault-token', 'open');
-      res.json({ available: true, native: !!req.device, enrolled, unlockedUntil: t ? new Date(t.exp).toISOString() : null, types: TYPES, twoFactor: !!req.user.totpSecret });
+      res.json({ available: true, native: !!req.device, enrolled, passkey: !!(passkeys && !req.device && passkeys.hasPasskey(req.user.id)), unlockedUntil: t ? new Date(t.exp).toISOString() : null, types: TYPES, twoFactor: !!req.user.totpSecret });
     });
 
     // Web: password (+ 2FA code) again. The installed app unlocks with its biometric key instead.
@@ -253,6 +253,30 @@ function createVault({ archivePath, configDir, users, publish = () => {}, logger
       }
       audit(req.user.id, purpose === 'export' ? 'reauth_export' : 'opened', req);
       res.json(issueToken(req, purpose === 'export' ? 'export' : 'open'));
+    });
+
+    // Web: Face ID / Touch ID / Windows Hello (a passkey with user verification REQUIRED) -> the same unlock token.
+    // The password (+ 2FA) route above stays as the fallback.
+    app.post('/api/vault/unlock/webauthn/options', base, json, async (req, res) => {
+      if (req.device || !passkeys) return res.status(403).json({ error: 'Passkeys are for the web app' });
+      if (limited(`wa:${req.user.id}`, 20, 10 * 60_000)) return res.status(429).json({ error: 'Too many attempts. Try again in a few minutes.' });
+      try {
+        const options = await passkeys.unlockOptions(req, req.user.id);
+        if (!options) return res.status(409).json({ error: 'No passkey on this device yet — use your password', noPasskey: true });
+        res.json(options);
+      } catch (err) { res.status(err.status || 400).json({ error: err.status ? err.message : 'Face ID is not available here' }); }
+    });
+    app.post('/api/vault/unlock/webauthn', base, json, async (req, res) => {
+      if (req.device || !passkeys) return res.status(403).json({ error: 'Passkeys are for the web app' });
+      const key = `wa:${req.user.id}`;
+      if (failed(key, 8, 10 * 60_000)) return res.status(429).json({ error: 'Too many attempts. Try again in a few minutes.' });
+      try {
+        const ok = await passkeys.verifyUnlock(req, req.user.id, req.body?.response);
+        if (!ok) throw new Error('not verified');
+      } catch { noteFail(key); audit(req.user.id, 'unlock_failed', req); return res.status(401).json({ error: 'Face ID didn’t work — use your password' }); }
+      const purpose = req.body?.purpose === 'export' ? 'export' : 'open';
+      audit(req.user.id, purpose === 'export' ? 'reauth_export' : 'opened', req);
+      res.json(issueToken(req, purpose));
     });
 
     // Phone: enrol the biometric-bound key (needs the account password once)

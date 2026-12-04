@@ -481,10 +481,16 @@ const sharing = createSharing({ users, contexts, getConfig });
 contexts.setSharing(sharing);
 const accounts = createAccounts({ archivePath: ARCHIVE_PATH, contexts });
 const { requireAuth, requireAdmin } = accounts;
+// Apple Shortcut / Siri capture (2.15.0) and Web Push (2.15.0). The Shortcut route is public (a capture key, not a login)
+const shortcut = require('./shortcut').createShortcut({ users, contexts, clientIp: req => req.ip });
+const webPush = require('./webpush').createWebPush({ users, contexts, clientIp: req => req.ip });
+sharing.setPushHook(webPush.noteChanged);
+
 
 function startContexts() {
   if (contextsStarted) return;
   contextsStarted = true;
+  webPush.start();
   contexts.startAll(); // each user's background jobs (summary backfill, "Add to …?" sweeps)
 }
 if (multiUserReady) startContexts();
@@ -509,6 +515,7 @@ app.use('/api', (req, res, next) => {
 });
 
 // Public auth routes — registered BEFORE the blanket guard
+shortcut.registerPublic(app);
 accounts.registerPublic(app);
 app.get('/api/health', (_req, res) => res.json({ ok: true }));
 
@@ -526,12 +533,14 @@ app.use('/api/audio', express.static(DIRS.recordings, {
 }));
 
 accounts.registerPrivate(app);
+shortcut.registerPrivate(app);
+webPush.registerPrivate(app);
 sharing.register(app);
 
 // Vault (2.14.0): passports, IDs, insurance cards — encrypted at rest, behind a biometric / password unlock token.
 // Never connected to search, the AI layer, widgets, the watch or the live stream (which only hears {type:'vault'}).
 const vault = require('./vault').createVault({
-  archivePath: ARCHIVE_PATH, configDir: users.CONFIG_DIR, users,
+  archivePath: ARCHIVE_PATH, configDir: users.CONFIG_DIR, users, passkeys: accounts.passkeys,
   publish: (ids, event) => sharing.publish(ids, event),
 });
 vault.register(app, { express });

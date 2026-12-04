@@ -55,7 +55,7 @@ function createPasskeys({ users, issueSession, clientIp, activeUser }) {
         if (users.rateLimited(clientIp(req))) return res.status(429).json({ error: 'Too many attempts — try again later' });
         sweep();
         const { generateAuthenticationOptions } = await lib();
-        const options = await generateAuthenticationOptions({ rpID, userVerification: 'preferred', allowCredentials: [] });
+        const options = await generateAuthenticationOptions({ rpID, userVerification: 'required', allowCredentials: [] });
         loginChallenges.set(options.challenge, { rpID, origin, at: Date.now() });
         res.json(options);
       } catch (err) { fail(res, err); }
@@ -84,7 +84,7 @@ function createPasskeys({ users, issueSession, clientIp, activeUser }) {
           expectedOrigin: origin,
           expectedRPID: rpID,
           credential: { id: pk.id, publicKey: Buffer.from(pk.publicKey, 'base64url'), counter: pk.counter || 0, transports: pk.transports || [] },
-          requireUserVerification: false,
+          requireUserVerification: true,
         });
         if (!verification.verified) throw new Error('not verified');
         for (const [c, v] of loginChallenges) if (v === pending) loginChallenges.delete(c);
@@ -133,7 +133,7 @@ function createPasskeys({ users, issueSession, clientIp, activeUser }) {
           userID: Buffer.from(req.user.id, 'utf8'),
           attestationType: 'none',
           excludeCredentials: mine.filter(p => p.rpID === rpID).map(p => ({ id: p.id, transports: p.transports || [] })),
-          authenticatorSelection: { residentKey: 'required', userVerification: 'preferred' },
+          authenticatorSelection: { residentKey: 'required', userVerification: 'required' },
         });
         regChallenges.set(req.user.id, { challenge: options.challenge, rpID, origin, at: Date.now() });
         res.json(options);
@@ -150,7 +150,7 @@ function createPasskeys({ users, issueSession, clientIp, activeUser }) {
         const { verifyRegistrationResponse } = await lib();
         const v = await verifyRegistrationResponse({
           response: req.body?.response, expectedChallenge: pending.challenge, expectedOrigin: origin, expectedRPID: rpID,
-          requireUserVerification: false,
+          requireUserVerification: true,
         });
         regChallenges.delete(req.user.id);
         if (!v.verified || !v.registrationInfo) throw new Error('The passkey couldn’t be verified');
@@ -168,6 +168,23 @@ function createPasskeys({ users, issueSession, clientIp, activeUser }) {
         users.logEvent('passkey_added', { userId: req.user.id, name, ip: clientIp(req) });
         res.json(publicKey(entry));
       } catch (err) { fail(res, err); }
+    });
+
+    // Web app lock (2.15.0): opening the app again asks Face ID / Touch ID. Same checks as the vault unlock; returns ok only.
+    app.post('/api/auth/lock/options', async (req, res) => {
+      if (!webOnly(req, res)) return;
+      try {
+        const options = await unlockOptions(req, req.user.id);
+        if (!options) return res.status(409).json({ error: 'No passkey on this device yet', noPasskey: true });
+        res.json(options);
+      } catch (err) { fail(res, err); }
+    });
+    app.post('/api/auth/lock/verify', async (req, res) => {
+      if (!webOnly(req, res)) return;
+      try {
+        if (!(await verifyUnlock(req, req.user.id, req.body?.response))) throw new Error('not verified');
+        res.json({ ok: true });
+      } catch { res.status(401).json({ error: 'Face ID didn’t work' }); }
     });
 
     // PATCH /api/auth/passkeys/:id { name }
@@ -191,10 +208,55 @@ function createPasskeys({ users, issueSession, clientIp, activeUser }) {
     });
   }
 
+  // ── Vault unlock on the web (Face ID / Touch ID / Windows Hello) ─────────────────────────────────────────
+  // A fresh challenge for ONE signed-in user's passkeys, user verification REQUIRED; the vault turns a good
+  // answer into its usual 5-minute unlock token. Challenges are single use and expire after 5 minutes.
+  const unlockChallenges = new Map(); // challenge → { userId, rpID, origin, at }
+  const hasPasskey = (userId, rpID) => read().some(p => p.userId === userId && (!rpID || p.rpID === rpID));
+
+  async function unlockOptions(req, userId) {
+    const { origin, rpID } = originOf(req);
+    const mine = read().filter(p => p.userId === userId && p.rpID === rpID);
+    if (!mine.length) return null;
+    const old = Date.now() - CHALLENGE_MS;
+    for (const [k, v] of unlockChallenges) if (v.at < old) unlockChallenges.delete(k);
+    const { generateAuthenticationOptions } = await lib();
+    const options = await generateAuthenticationOptions({
+      rpID, userVerification: 'required',
+      allowCredentials: mine.map(p => ({ id: p.id, transports: p.transports || [] })),
+    });
+    unlockChallenges.set(options.challenge, { userId, rpID, origin, at: Date.now() });
+    return options;
+  }
+
+  /** true when the response is a valid, user-verified assertion by one of this user's passkeys */
+  async function verifyUnlock(req, userId, response) {
+    const { origin, rpID } = originOf(req);
+    const pk = read().find(p => p.id === response?.id && p.userId === userId && p.rpID === rpID);
+    if (!pk) return false;
+    const { verifyAuthenticationResponse } = await lib();
+    let used = null;
+    const v = await verifyAuthenticationResponse({
+      response,
+      expectedChallenge: c => { const p = unlockChallenges.get(c); if (p && p.userId === userId && p.rpID === rpID && Date.now() - p.at < CHALLENGE_MS) { used = c; return true; } return false; },
+      expectedOrigin: origin, expectedRPID: rpID,
+      credential: { id: pk.id, publicKey: Buffer.from(pk.publicKey, 'base64url'), counter: pk.counter || 0, transports: pk.transports || [] },
+      requireUserVerification: true,
+    });
+    if (!v.verified || !used) return false;
+    unlockChallenges.delete(used);
+    const list = read();
+    const entry = list.find(p => p.id === pk.id);
+    entry.counter = v.authenticationInfo.newCounter;
+    entry.lastUsedAt = new Date().toISOString();
+    write(list);
+    return true;
+  }
+
   /** An account is deleted → its passkeys too */
   function removeUser(userId) { write(read().filter(p => p.userId !== userId)); }
 
-  return { registerPublic, registerPrivate, removeUser };
+  return { registerPublic, registerPrivate, removeUser, unlockOptions, verifyUnlock, hasPasskey };
 }
 
 module.exports = { createPasskeys };

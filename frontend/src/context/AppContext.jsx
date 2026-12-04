@@ -7,6 +7,7 @@ import { signInWithPasskey } from '../lib/passkeys';
 import { AppearanceProvider } from './AppearanceContext';
 import { isNative } from '../lib/platform';
 import { offlineStore, offlineCapable } from '../lib/offline/native';
+import { clearWebCache } from '../lib/webCache';
 import { clearMemory } from '../lib/offline/localData';
 import {
   saveDeviceToken, clearDeviceToken, startMediaTokens, deviceName, syncNativeUser,
@@ -158,6 +159,7 @@ export function AppProvider({ children }) {
       return;
     }
     await authLogout();
+    clearWebCache(); // the read-only copy of your notes in this browser
     if (offlineCapable()) await wipeOfflineCopy('signout'); // the browser tests' stand-in copy
     setIsAuthenticated(false);
     rememberAuth(false);
